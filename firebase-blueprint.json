@@ -1,0 +1,515 @@
+{
+  "entities": {
+    "Movie": {
+      "title": "Movie",
+      "description": "A film title available for streaming",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier of the movie",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the movie",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "description": "Full synopsis of the film",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "genre": {
+          "type": "string",
+          "description": "Primary category of the track or album",
+          "enum": [
+            "SDA Choirs",
+            "Quartets & Acapella",
+            "Choirs & Choral",
+            "Acapella & Quartets",
+            "Hymns & Vespers",
+            "Youth Praise",
+            "Youth & Praise",
+            "Instrumental Worship",
+            "Sermon Melodies",
+            "Action",
+            "Comedy",
+            "Horror",
+            "Sci-Fi",
+            "Drama",
+            "Thriller"
+          ]
+        },
+        "category": {
+          "type": "string",
+          "description": "Optional sub-category label",
+          "maxLength": 64
+        },
+        "artistOrChoir": {
+          "type": "string",
+          "description": "Performing choir, vocal quartet, or artist name",
+          "maxLength": 160
+        },
+        "album": {
+          "type": "string",
+          "description": "Album, collection, or choral volume name",
+          "maxLength": 160
+        },
+        "hymnNumber": {
+          "type": "string",
+          "description": "Hymn number in Church Hymnal or Nyimbo Za Kristo",
+          "maxLength": 30
+        },
+        "lyrics": {
+          "type": "string",
+          "description": "Full hymn lyrics and stanzas for singing along",
+          "maxLength": 10000
+        },
+        "mediaType": {
+          "type": "string",
+          "description": "Type of stream (video or audio)",
+          "enum": ["video", "audio"]
+        },
+        "audioUrl": {
+          "type": "string",
+          "description": "Dedicated MP3/WAV/M4A/AAC audio stream URL",
+          "maxLength": 2000
+        },
+        "storagePath": {
+          "type": "string",
+          "description": "Firebase Storage object path for the audio/video file",
+          "maxLength": 500
+        },
+        "coverStoragePath": {
+          "type": "string",
+          "description": "Firebase Storage object path for album cover artwork",
+          "maxLength": 500
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "Uploaded file MIME type",
+          "maxLength": 120
+        },
+        "fileSize": {
+          "type": "number",
+          "description": "Uploaded media file size in bytes"
+        },
+        "isSabbathSpecial": {
+          "type": "boolean",
+          "description": "Whether this piece is curated for Sabbath morning or vespers"
+        },
+        "isDraft": {
+          "type": "boolean",
+          "description": "Whether the track is saved as a hidden draft"
+        },
+        "allowDownload": {
+          "type": "boolean",
+          "description": "Whether users can download the audio/video track"
+        },
+        "playsCount": {
+          "type": "number",
+          "description": "Total stream plays"
+        },
+        "viewsCount": {
+          "type": "number",
+          "description": "Total track views"
+        },
+        "releaseYear": {
+          "type": "number",
+          "description": "Release year of the movie"
+        },
+        "durationMinutes": {
+          "type": "number",
+          "description": "Runtime in minutes"
+        },
+        "maturityRating": {
+          "type": "string",
+          "description": "Age rating such as All Ages, PG-13",
+          "maxLength": 24
+        },
+        "posterUrl": {
+          "type": "string",
+          "description": "Vertical poster or album cover image URL",
+          "maxLength": 2000
+        },
+        "backdropUrl": {
+          "type": "string",
+          "description": "Horizontal hero/slide backdrop URL",
+          "maxLength": 2000
+        },
+        "videoUrl": {
+          "type": "string",
+          "description": "Streamable video or audio source URL",
+          "maxLength": 2000
+        },
+        "trailerUrl": {
+          "type": "string",
+          "description": "Trailer or preview stream URL",
+          "maxLength": 2000
+        },
+        "cast": {
+          "type": "string",
+          "description": "Key soloists or choir ensemble",
+          "maxLength": 300
+        },
+        "director": {
+          "type": "string",
+          "description": "Choir director name",
+          "maxLength": 120
+        },
+        "isFeatured": {
+          "type": "boolean",
+          "description": "Whether the track is featured in the top hero slider"
+        },
+        "rating": {
+          "type": "number",
+          "description": "User review score out of 10"
+        },
+        "uploadedBy": {
+          "type": "string",
+          "description": "Admin UID who created the track record",
+          "maxLength": 128
+        },
+        "sourceFileName": {
+          "type": "string",
+          "description": "Original file name of the uploaded media file",
+          "maxLength": 255
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp or server timestamp representation",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp or server timestamp representation",
+          "maxLength": 64
+        }
+      },
+      "required": ["title", "description", "genre", "videoUrl", "uploadedBy"]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "A film saved to a user's personal watchlist",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier of the watchlist record",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "description": "UID of the user who saved the film",
+          "maxLength": 128
+        },
+        "movieId": {
+          "type": "string",
+          "description": "ID of the film",
+          "maxLength": 64
+        },
+        "movieTitle": {
+          "type": "string",
+          "description": "Cached title of the movie",
+          "maxLength": 120
+        },
+        "posterUrl": {
+          "type": "string",
+          "description": "Cached poster URL",
+          "maxLength": 1000
+        },
+        "genre": {
+          "type": "string",
+          "description": "Cached genre",
+          "maxLength": 32
+        },
+        "rating": {
+          "type": "number",
+          "description": "Cached rating"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when added",
+          "maxLength": 64
+        }
+      },
+      "required": ["userId", "movieId", "movieTitle"]
+    },
+    "Recommendation": {
+      "title": "Recommendation",
+      "description": "A social film recommendation shared by a viewer to the community",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique recommendation document ID",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "description": "UID of the recommender",
+          "maxLength": 128
+        },
+        "userName": {
+          "type": "string",
+          "description": "Display name of the recommender",
+          "maxLength": 80
+        },
+        "userAvatar": {
+          "type": "string",
+          "description": "Avatar photo URL or initial",
+          "maxLength": 500
+        },
+        "movieId": {
+          "type": "string",
+          "description": "ID of the recommended movie",
+          "maxLength": 64
+        },
+        "movieTitle": {
+          "type": "string",
+          "description": "Title of the film",
+          "maxLength": 120
+        },
+        "posterUrl": {
+          "type": "string",
+          "description": "Poster URL of the film",
+          "maxLength": 1000
+        },
+        "comment": {
+          "type": "string",
+          "description": "Viewer review or personalized recommendation note",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "rating": {
+          "type": "number",
+          "description": "Personal rating given by user (1 to 10)"
+        },
+        "likesCount": {
+          "type": "number",
+          "description": "Number of community likes"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Server timestamp",
+          "maxLength": 64
+        }
+      },
+      "required": ["userId", "userName", "movieId", "movieTitle", "comment"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Account details for a registered viewer or admin",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "User UID",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address",
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public name or username",
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Avatar image URL",
+          "maxLength": 1000
+        },
+        "role": {
+          "type": "string",
+          "description": "Access role: admin or viewer",
+          "enum": ["admin", "viewer"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Account status: active or suspended",
+          "enum": ["active", "suspended"]
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp",
+          "maxLength": 64
+        },
+        "lastActive": {
+          "type": "string",
+          "description": "Last active timestamp",
+          "maxLength": 64
+        }
+      },
+      "required": ["email", "role", "status"]
+    },
+    "WatchHistoryItem": {
+      "title": "WatchHistoryItem",
+      "description": "Playback activity record for a watched movie title",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier of the history record",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "description": "UID of the viewer",
+          "maxLength": 128
+        },
+        "movieId": {
+          "type": "string",
+          "description": "ID of the movie watched",
+          "maxLength": 64
+        },
+        "movieTitle": {
+          "type": "string",
+          "description": "Title of the movie",
+          "maxLength": 120
+        },
+        "genre": {
+          "type": "string",
+          "description": "Genre of the movie",
+          "maxLength": 32
+        },
+        "posterUrl": {
+          "type": "string",
+          "description": "Poster thumbnail URL",
+          "maxLength": 1000
+        },
+        "progressSeconds": {
+          "type": "number",
+          "description": "Last playback position in seconds"
+        },
+        "durationMinutes": {
+          "type": "number",
+          "description": "Total duration in minutes"
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the movie was completed"
+        },
+        "watchedAt": {
+          "type": "string",
+          "description": "ISO timestamp of watch activity",
+          "maxLength": 64
+        }
+      },
+      "required": ["userId", "movieId", "movieTitle", "watchedAt"]
+    },
+    "MediaBlob": {
+      "title": "MediaBlob",
+      "description": "Metadata for a persistently stored binary audio, video, or image media file in Firestore",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier of the media blob",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Sanitized original filename with extension",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "MIME type of the media file",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "totalSize": {
+          "type": "number",
+          "description": "Total byte length of the media file"
+        },
+        "chunkSize": {
+          "type": "number",
+          "description": "Maximum byte length per chunk document"
+        },
+        "totalChunks": {
+          "type": "number",
+          "description": "Total number of chunk documents in the chunks subcollection"
+        },
+        "mediaType": {
+          "type": "string",
+          "description": "Kind of media stored",
+          "enum": ["audio", "video", "image"]
+        },
+        "uploadedBy": {
+          "type": "string",
+          "description": "Admin UID who uploaded the media blob",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp when created",
+          "maxLength": 64
+        }
+      },
+      "required": ["id", "fileName", "mimeType", "totalSize", "chunkSize", "totalChunks", "mediaType", "uploadedBy", "createdAt"]
+    },
+    "MediaBlobChunk": {
+      "title": "MediaBlobChunk",
+      "description": "Sequential binary slice of a persistent media blob",
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "number",
+          "description": "Zero-based sequential chunk index"
+        },
+        "size": {
+          "type": "number",
+          "description": "Byte length of this chunk"
+        },
+        "data": {
+          "type": "string",
+          "format": "byte",
+          "description": "Binary chunk payload stored as Firestore Bytes"
+        }
+      },
+      "required": ["index", "size", "data"]
+    }
+  },
+  "firestore": {
+    "/movies/{movieId}": {
+      "schema": { "$ref": "#/entities/Movie" },
+      "description": "Collection of all movies available for streaming"
+    },
+    "/users/{userId}/watchlist/{watchlistItemId}": {
+      "schema": { "$ref": "#/entities/WatchlistItem" },
+      "description": "Personalized user watchlist items subcollection"
+    },
+    "/users/{userId}/watchHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/WatchHistoryItem" },
+      "description": "User watch history tracking records for personalized recommendations"
+    },
+    "/recommendations/{recommendationId}": {
+      "schema": { "$ref": "#/entities/Recommendation" },
+      "description": "Public social recommendations and film reviews shared by users"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Registered user account document"
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Admin directory for secure server-side role check"
+    },
+    "/media_blobs/{blobId}": {
+      "schema": { "$ref": "#/entities/MediaBlob" },
+      "description": "Metadata for persistent binary media files"
+    },
+    "/media_blobs/{blobId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/MediaBlobChunk" },
+      "description": "Sequential binary chunks belonging to a media blob"
+    }
+  }
+}

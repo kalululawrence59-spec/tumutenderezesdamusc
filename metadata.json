@@ -1,0 +1,7 @@
+{
+  "name": "mazimasdamusic",
+  "description": "Seventh-day Adventist sacred music streaming platform with Choirs, Acapella Quartets, Hymns & Vespers, and Youth Praise in Full HD audio & video.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+

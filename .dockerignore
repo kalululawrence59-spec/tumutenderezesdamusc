@@ -1,0 +1,10 @@
+node_modules
+dist
+.git
+.aistudio
+uploads/*.zip
+*.zip
+*.tar.gz
+.env
+.env.*
+!.env.example

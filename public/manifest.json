@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "TUMUTENDEREZE SDA MUSIC – Seventh-day Adventist Choirs & Hymns",
+  "short_name": "TUMUTENDEREZE",
+  "description": "Stream sacred Seventh-day Adventist choir anthems, male quartets, Nyimbo Za Kristo hymns, and Sabbath worship specials.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0B0F17",
+  "theme_color": "#f59e0b",
+  "icons": [
+    {
+      "src": "/assets/aistudio/file_00000000d7488210811c00094f7b7bf4_9708a707.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/aistudio/file_00000000d7488210811c00094f7b7bf4_9708a707.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/aistudio/file_00000000d7488210811c00094f7b7bf4_9708a707.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

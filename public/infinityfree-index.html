@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TUMUTENDEREZE SDA MUSIC — Seventh-day Adventist Sacred Music & Hymns</title>
+  <meta name="description" content="SDA Music for a Better Life — Listen, Worship, and Be Blessed with sacred Adventist choir music, hymns, and uplifting worship songs." />
+  <link rel="icon" type="image/png" href="https://ais-pre-ttqy2gcctldett6kscqan7-283554552925.europe-west2.run.app/assets/aistudio/file_00000000d7488210811c00094f7b7bf4_9708a707.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes spin-slow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-slow {
+      animation: spin-slow 18s linear infinite;
+    }
+    .animate-spin-slow.paused {
+      animation-play-state: paused;
+    }
+    @keyframes bar-pulse {
+      0%, 100% { height: 15%; }
+      50% { height: 95%; }
+    }
+    .equalizer-bar {
+      animation: bar-pulse 1.2s ease-in-out infinite;
+    }
+    /* Glow effect */
+    .glow-gold {
+      box-shadow: 0 0 35px rgba(234, 179, 8, 0.25);
+    }
+  </style>
+</head>
+<body class="bg-[#070B12] text-zinc-100 min-h-screen font-sans selection:bg-amber-500 selection:text-black">
+
+  <!-- TOP DAILY BIBLE VERSE BANNER -->
+  <header class="bg-gradient-to-r from-[#0B1528] via-[#122344] to-[#0B1528] border-b border-amber-500/20 py-2.5 px-4 sticky top-0 z-40 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 text-amber-400 font-semibold tracking-wide">
+        <span class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+        <span>DAILY BIBLE VERSE</span>
+      </div>
+      <div class="flex-1 text-center px-4" id="bibleVerseContainer">
+        <span class="text-white italic" id="bibleVerseText">"For I know the plans I have for you," declares the LORD, "plans to prosper you and not to harm you, plans to give you hope and a future."</span>
+        <span class="text-amber-400 font-bold ml-1.5" id="bibleVerseRef">— Jeremiah 29:11</span>
+      </div>
+      <button onclick="nextVerse()" class="text-[11px] text-zinc-300 hover:text-amber-300 px-2.5 py-1 bg-white/5 hover:bg-white/10 rounded-lg border border-white/10 transition cursor-pointer">
+        Next Verse ↻
+      </button>
+    </div>
+  </header>
+
+  <!-- NAVIGATION HEADER -->
+  <nav class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <img src="assets/aistudio/file_00000000d7488210811c00094f7b7bf4_9708a707.png" alt="TUMUTENDEREZE SDA MUSIC logo" class="w-20 h-12 rounded-xl object-cover shadow-lg border border-amber-500/30" onerror="this.onerror=null;this.src='https://ais-pre-ttqy2gcctldett6kscqan7-283554552925.europe-west2.run.app/assets/aistudio/file_00000000d7488210811c00094f7b7bf4_9708a707.png'" />
+      <div>
+        <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-1.5">
+          <span>TUMUTENDEREZE</span><span class="text-amber-400">SDA MUSIC</span>
+        </h1>
+        <p class="text-xs text-amber-300/80 font-medium tracking-wide">SDA Music for a Better Life • Listen • Worship • Be Blessed</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <a href="https://ais-pre-ttqy2gcctldett6kscqan7-283554552925.europe-west2.run.app" target="_blank" class="px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black font-bold text-xs rounded-xl shadow-lg transition flex items-center gap-1.5">
+        <span>Open Cloud Platform & Admin &rarr;</span>
+      </a>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-10">
+
+    <!-- HERO YOUTUBE QUICK PASTE SECTION (Primary User Request) -->
+    <section class="bg-gradient-to-br from-[#0F1A2E] via-[#0B1528] to-[#070B12] border-2 border-amber-500/30 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+      <div class="absolute -top-24 -right-24 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="max-w-3xl space-y-4">
+        <div class="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/20 border border-amber-500/30 rounded-full text-xs font-bold text-amber-300 uppercase tracking-wider">
+          <span>Easiest Way to Play & Add Music</span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-black text-white tracking-tight">
+          Paste Any YouTube Link to Play & Stream
+        </h2>
+        <p class="text-sm text-zinc-300 leading-relaxed">
+          Paste your favorite Seventh-day Adventist choir songs, Sabbath worship music, or hymns directly from YouTube. Works instantly in Video Mode or Sacred Audio Mode!
+        </p>
+
+        <!-- Input Bar -->
+        <div class="flex flex-col sm:flex-row items-center gap-2 pt-2">
+          <input
+            type="text"
+            id="youtubeInput"
+            placeholder="Paste YouTube link (e.g. https://www.youtube.com/watch?v=HF7hbe42dZk)..."
+            class="w-full px-4 py-3.5 bg-black/60 border border-amber-500/40 rounded-xl text-white placeholder-zinc-500 text-sm focus:outline-none focus:border-amber-400 transition"
+          />
+          <button
+            onclick="handlePlayFromInput()"
+            class="w-full sm:w-auto px-6 py-3.5 bg-amber-500 hover:bg-amber-400 text-black font-extrabold text-sm rounded-xl transition shadow-lg shrink-0 cursor-pointer flex items-center justify-center gap-2"
+          >
+            <span>▶ Play Song</span>
+          </button>
+        </div>
+
+        <!-- Quick Sample Presets -->
+        <div class="flex flex-wrap items-center gap-2 pt-2 text-xs">
+          <span class="text-zinc-400 font-medium">Try popular SDA songs:</span>
+          <button onclick="playSong('HF7hbe42dZk', 'Reka Tusabe', 'Ambassadors of Christ Choir')" class="px-2.5 py-1 bg-white/5 hover:bg-white/10 rounded-lg text-amber-300 border border-white/10 transition">
+            ♫ Reka Tusabe
+          </button>
+          <button onclick="playSong('1cQIm9HqCow', 'Kwetu Pazuri', 'Ambassadors of Christ Choir')" class="px-2.5 py-1 bg-white/5 hover:bg-white/10 rounded-lg text-amber-300 border border-white/10 transition">
+            ♫ Kwetu Pazuri
+          </button>
+          <button onclick="playSong('kJQP7kiw5Fk', 'Despacito Praise', 'Heritage Singers')" class="px-2.5 py-1 bg-white/5 hover:bg-white/10 rounded-lg text-amber-300 border border-white/10 transition">
+            ♫ Heritage Singers
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACTIVE DUAL PLAYER CONTAINER (Shown when playing) -->
+    <section id="playerSection" class="hidden bg-[#0B1528] border border-amber-500/40 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
+        <div>
+          <span class="text-[11px] font-bold text-amber-400 uppercase tracking-wider" id="playerChoirName">Ambassadors of Christ Choir</span>
+          <h3 class="text-lg sm:text-xl font-black text-white" id="playerSongTitle">Reka Tusabe</h3>
+        </div>
+
+        <!-- View Mode Switcher [Video | Sacred Audio] -->
+        <div class="flex items-center bg-black/60 p-1 rounded-xl border border-white/10">
+          <button id="btnModeVideo" onclick="switchPlayerMode('video')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-black transition cursor-pointer">
+            🎬 Video Mode
+          </button>
+          <button id="btnModeAudio" onclick="switchPlayerMode('audio')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition cursor-pointer">
+            🎵 Sacred Audio Mode
+          </button>
+        </div>
+      </div>
+
+      <!-- VIDEO VIEW -->
+      <div id="videoView" class="w-full aspect-video rounded-2xl overflow-hidden bg-black shadow-inner">
+        <iframe
+          id="youtubeIframe"
+          src=""
+          class="w-full h-full border-0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowfullscreen
+        ></iframe>
+      </div>
+
+      <!-- SACRED AUDIO VIEW (Spinning Vinyl Disc & Equalizer) -->
+      <div id="audioView" class="hidden flex flex-col items-center justify-center py-10 px-4 bg-gradient-to-b from-[#09101F] to-[#04070D] rounded-2xl border border-white/5 relative overflow-hidden">
+        <!-- Vinyl Record Container -->
+        <div class="relative w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center">
+          <!-- Vinyl Disc Outer Ring -->
+          <div class="w-full h-full rounded-full bg-[#111] border-4 border-[#222] shadow-2xl flex items-center justify-center animate-spin-slow">
+            <!-- Vinyl Grooves -->
+            <div class="w-[85%] h-[85%] rounded-full border border-zinc-700/40 flex items-center justify-center">
+              <div class="w-[70%] h-[70%] rounded-full border border-zinc-800 flex items-center justify-center">
+                <!-- Center Album Art Label -->
+                <img id="audioArtwork" src="https://img.youtube.com/vi/HF7hbe42dZk/hqdefault.jpg" alt="Choir artwork" class="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover border-2 border-amber-400 shadow-lg" />
+              </div>
+            </div>
+          </div>
+          <!-- Center Spindle Hole -->
+          <div class="absolute w-5 h-5 rounded-full bg-[#070B12] border-2 border-amber-400 z-10 shadow"></div>
+        </div>
+
+        <!-- Equalizer Waveform Animation -->
+        <div class="flex items-end justify-center gap-1.5 h-12 w-48 mt-8">
+          <div class="w-2 bg-amber-400 rounded-full equalizer-bar" style="animation-delay: 0.1s"></div>
+          <div class="w-2 bg-amber-400 rounded-full equalizer-bar" style="animation-delay: 0.4s"></div>
+          <div class="w-2 bg-amber-400 rounded-full equalizer-bar" style="animation-delay: 0.2s"></div>
+          <div class="w-2 bg-amber-400 rounded-full equalizer-bar" style="animation-delay: 0.5s"></div>
+          <div class="w-2 bg-amber-400 rounded-full equalizer-bar" style="animation-delay: 0.3s"></div>
+          <div class="w-2 bg-amber-400 rounded-full equalizer-bar" style="animation-delay: 0.6s"></div>
+          <div class="w-2 bg-amber-400 rounded-full equalizer-bar" style="animation-delay: 0.15s"></div>
+          <div class="w-2 bg-amber-400 rounded-full equalizer-bar" style="animation-delay: 0.45s"></div>
+        </div>
+
+        <p class="text-xs text-amber-300/80 mt-4 font-medium tracking-wide">Streaming High Quality Seventh-day Adventist Sacred Audio</p>
+      </div>
+    </section>
+
+    <!-- SACRED MUSIC CATALOG -->
+    <section class="space-y-6">
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <h3 class="text-xl sm:text-2xl font-black text-white">Featured Adventist Choirs & Hymns</h3>
+          <p class="text-xs text-zinc-400">Praise, adoration, and reverent sacred music for Sabbath worship</p>
+        </div>
+
+        <!-- Filter tabs -->
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <button onclick="filterCatalog('all')" class="cat-filter-btn px-3 py-1.5 rounded-lg bg-amber-500 text-black font-bold cursor-pointer">All</button>
+          <button onclick="filterCatalog('Ambassadors of Christ')" class="cat-filter-btn px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 font-medium cursor-pointer">Ambassadors</button>
+          <button onclick="filterCatalog('Heritage Singers')" class="cat-filter-btn px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 font-medium cursor-pointer">Heritage Singers</button>
+          <button onclick="filterCatalog('Golden Angels')" class="cat-filter-btn px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 font-medium cursor-pointer">Golden Angels</button>
+        </div>
+      </div>
+
+      <!-- Grid of Songs -->
+      <div id="songsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <!-- Cards injected dynamically by JavaScript -->
+      </div>
+    </section>
+
+    <!-- ADVENTIST FAITH & MISSION FOOTER -->
+    <footer class="border-t border-white/10 pt-8 pb-12 text-center space-y-3 text-xs text-zinc-400">
+      <div class="flex items-center justify-center gap-2">
+        <img src="assets/aistudio/file_00000000d7488210811c00094f7b7bf4_9708a707.png" alt="TUMUTENDEREZE SDA MUSIC logo" class="w-12 h-7 rounded-lg object-cover" onerror="this.onerror=null;this.src='https://ais-pre-ttqy2gcctldett6kscqan7-283554552925.europe-west2.run.app/assets/aistudio/file_00000000d7488210811c00094f7b7bf4_9708a707.png'" />
+        <span class="font-bold text-white tracking-wide">TUMUTENDEREZE SDA MUSIC</span>
+      </div>
+      <p class="max-w-md mx-auto text-zinc-400 text-[11px] leading-relaxed">
+        Dedicated to sharing Christ-centered, scripture-based Seventh-day Adventist choir praise and sacred hymns worldwide.
+      </p>
+      <p class="text-[10px] text-zinc-500">
+        Hosted on InfinityFree &bull; Built with Seventh-day Adventist Hymnody &bull; &copy; 2026 TUMUTENDEREZE SDA MUSIC
+      </p>
+    </footer>
+
+  </main>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    // 1. Daily Bible Verses
+    const bibleVerses = [
+      { text: "For I know the plans I have for you, declares the LORD, plans to prosper you and not to harm you, plans to give you hope and a future.", ref: "Jeremiah 29:11" },
+      { text: "The LORD is my shepherd; I shall not want. He makes me lie down in green pastures; He leads me beside still waters.", ref: "Psalm 23:1-2" },
+      { text: "Make a joyful noise unto the LORD, all ye lands. Serve the LORD with gladness: come before His presence with singing.", ref: "Psalm 100:1-2" },
+      { text: "Those who hope in the LORD will renew their strength. They will soar on wings like eagles; they will run and not grow weary.", ref: "Isaiah 40:31" },
+      { text: "I can do all things through Christ who strengthens me.", ref: "Philippians 4:13" },
+      { text: "Fear God and give glory to Him, for the hour of His judgment has come. Worship Him who made the heavens, the earth, the sea and the springs of water.", ref: "Revelation 14:7" }
+    ];
+    let verseIndex = 0;
+    function nextVerse() {
+      verseIndex = (verseIndex + 1) % bibleVerses.length;
+      document.getElementById('bibleVerseText').textContent = `"${bibleVerses[verseIndex].text}"`;
+      document.getElementById('bibleVerseRef').textContent = `— ${bibleVerses[verseIndex].ref}`;
+    }
+
+    // 2. Song Catalog
+    const defaultSongs = [
+      { id: 'HF7hbe42dZk', title: 'Reka Tusabe', choir: 'Ambassadors of Christ Choir', duration: '5:42' },
+      { id: '1cQIm9HqCow', title: 'Kwetu Pazuri', choir: 'Ambassadors of Christ Choir', duration: '6:15' },
+      { id: 'kJQP7kiw5Fk', title: 'Despacito Praise', choir: 'Heritage Singers', duration: '4:20' },
+      { id: '3JZ_D3ELwOQ', title: 'Hold Fast Till I Come', choir: 'Golden Angels', duration: '4:45' },
+      { id: 'dQw4w9WgXcQ', title: 'What a Friend We Have in Jesus', choir: 'Voice of Prophecy', duration: '3:50' },
+      { id: 'L_LUpnjgPso', title: 'Great Is Thy Faithfulness', choir: 'Heritage Singers', duration: '5:10' }
+    ];
+
+    let currentSongs = JSON.parse(localStorage.getItem('mazimasda_songs') || 'null') || defaultSongs;
+    let currentFilter = 'all';
+
+    function renderCatalog() {
+      const grid = document.getElementById('songsGrid');
+      grid.innerHTML = '';
+
+      const filtered = currentFilter === 'all'
+        ? currentSongs
+        : currentSongs.filter(s => s.choir.toLowerCase().includes(currentFilter.toLowerCase()));
+
+      filtered.forEach(song => {
+        const card = document.createElement('div');
+        card.className = "bg-[#0D1524] hover:bg-[#121E33] border border-white/10 hover:border-amber-500/40 rounded-2xl overflow-hidden transition group shadow-md flex flex-col";
+        card.innerHTML = `
+          <div class="relative aspect-video bg-black overflow-hidden cursor-pointer" onclick="playSong('${song.id}', '${escapeHtml(song.title)}', '${escapeHtml(song.choir)}')">
+            <img src="https://img.youtube.com/vi/${song.id}/hqdefault.jpg" alt="${escapeHtml(song.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+            <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
+              <div class="w-12 h-12 rounded-full bg-amber-500 text-black flex items-center justify-center font-bold text-lg shadow-lg">▶</div>
+            </div>
+            <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 text-[10px] font-mono text-zinc-300">${song.duration || 'Worship'}</span>
+          </div>
+          <div class="p-3.5 flex-1 flex flex-col justify-between">
+            <div>
+              <span class="text-[10px] font-bold text-amber-400 uppercase tracking-wider">${escapeHtml(song.choir)}</span>
+              <h4 class="text-sm font-bold text-white line-clamp-1 mt-0.5">${escapeHtml(song.title)}</h4>
+            </div>
+            <button onclick="playSong('${song.id}', '${escapeHtml(song.title)}', '${escapeHtml(song.choir)}')" class="mt-3 w-full py-2 bg-white/5 hover:bg-amber-500 hover:text-black text-zinc-300 font-bold text-xs rounded-xl border border-white/10 transition cursor-pointer flex items-center justify-center gap-1.5">
+              <span>Play Now</span>
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function filterCatalog(category) {
+      currentFilter = category;
+      document.querySelectorAll('.cat-filter-btn').forEach(btn => {
+        if (btn.textContent.toLowerCase().includes(category.toLowerCase()) || (category === 'all' && btn.textContent === 'All')) {
+          btn.className = "cat-filter-btn px-3 py-1.5 rounded-lg bg-amber-500 text-black font-bold cursor-pointer";
+        } else {
+          btn.className = "cat-filter-btn px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 font-medium cursor-pointer";
+        }
+      });
+      renderCatalog();
+    }
+
+    // 3. Playback
+    let activeVideoId = '';
+    let currentMode = 'video';
+
+    function extractYouTubeId(url) {
+      if (!url) return null;
+      const clean = url.trim();
+      const m1 = clean.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/i);
+      if (m1) return m1[1];
+      const m2 = clean.match(/youtube\.com\/(?:embed|shorts|v)\/([a-zA-Z0-9_-]{11})/i);
+      if (m2) return m2[1];
+      const m3 = clean.match(/[?&]v=([a-zA-Z0-9_-]{11})/i);
+      if (m3) return m3[1];
+      if (/^[a-zA-Z0-9_-]{11}$/.test(clean)) return clean;
+      return null;
+    }
+
+    function playSong(videoId, title, choir) {
+      activeVideoId = videoId;
+      document.getElementById('playerSection').classList.remove('hidden');
+      document.getElementById('playerSongTitle').textContent = title;
+      document.getElementById('playerChoirName').textContent = choir;
+      document.getElementById('youtubeIframe').src = `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1`;
+      document.getElementById('audioArtwork').src = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+
+      // Smooth scroll to player
+      document.getElementById('playerSection').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function switchPlayerMode(mode) {
+      currentMode = mode;
+      const btnVideo = document.getElementById('btnModeVideo');
+      const btnAudio = document.getElementById('btnModeAudio');
+      const videoView = document.getElementById('videoView');
+      const audioView = document.getElementById('audioView');
+
+      if (mode === 'video') {
+        btnVideo.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-black transition cursor-pointer";
+        btnAudio.className = "px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition cursor-pointer";
+        videoView.classList.remove('hidden');
+        audioView.classList.add('hidden');
+      } else {
+        btnAudio.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-black transition cursor-pointer";
+        btnVideo.className = "px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition cursor-pointer";
+        audioView.classList.remove('hidden');
+        videoView.classList.add('hidden');
+      }
+    }
+
+    async function handlePlayFromInput() {
+      const input = document.getElementById('youtubeInput');
+      const url = input.value.trim();
+      const videoId = extractYouTubeId(url);
+      if (!videoId) {
+        alert('Please paste a valid YouTube URL (e.g. https://www.youtube.com/watch?v=... or https://youtu.be/...)');
+        return;
+      }
+
+      let songTitle = 'Sacred Adventist Hymn';
+      let choirName = 'Seventh-day Adventist Choir';
+
+      try {
+        const res = await fetch(`https://noembed.com/embed?url=${encodeURIComponent(url)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.title) songTitle = data.title;
+          if (data.author_name) choirName = data.author_name;
+        }
+      } catch (_) {}
+
+      // Add to catalog if not present
+      if (!currentSongs.some(s => s.id === videoId)) {
+        currentSongs.unshift({ id: videoId, title: songTitle, choir: choirName, duration: 'Worship' });
+        localStorage.setItem('mazimasda_songs', JSON.stringify(currentSongs));
+        renderCatalog();
+      }
+
+      playSong(videoId, songTitle, choirName);
+      input.value = '';
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/[&<>'"]/g, tag => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        "'": '&#39;',
+        '"': '&quot;'
+      }[tag] || tag));
+    }
+
+    // Initial render
+    renderCatalog();
+  </script>
+</body>
+</html>

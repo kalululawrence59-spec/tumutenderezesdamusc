@@ -1,0 +1,32 @@
+[
+  {
+    "id": "movie-srv-ani-alinga-yesu",
+    "title": "Ani Alinga Yesu",
+    "artistOrChoir": "Golden Gate Choir",
+    "description": "Ani Alinga Yesu by Golden Gate Choir – Seventh-day Adventist sacred choral praise and worship song.",
+    "genre": "SDA Choirs",
+    "category": "SDA Choirs",
+    "releaseYear": 2026,
+    "durationMinutes": 4,
+    "maturityRating": "All Ages",
+    "posterUrl": "/api/images/view/1795003162182_download_1_.jpeg",
+    "backdropUrl": "/api/images/view/1795003162182_download_1_.jpeg",
+    "videoUrl": "/api/videos/stream/ani_alinga_yesu_by_golden_gate_choir.mp3",
+    "audioUrl": "/api/videos/stream/ani_alinga_yesu_by_golden_gate_choir.mp3",
+    "trailerUrl": "/api/videos/stream/ani_alinga_yesu_by_golden_gate_choir.mp3",
+    "mediaType": "audio",
+    "cast": "Golden Gate Choir",
+    "director": "Golden Gate Choir",
+    "isFeatured": false,
+    "rating": 9.8,
+    "uploadedBy": "kalululawrence59@gmail.com",
+    "sourceFileName": "ani_alinga_yesu_by_golden_gate_choir.mp3",
+    "storagePath": "server://uploads/videos/ani_alinga_yesu_by_golden_gate_choir.mp3",
+    "mimeType": "audio/mpeg",
+    "fileSize": 3098557,
+    "isDraft": false,
+    "allowDownload": true,
+    "isSabbathSpecial": true,
+    "createdAt": "2026-11-18T11:59:44.768Z"
+  }
+]
