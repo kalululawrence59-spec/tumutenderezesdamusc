@@ -6,6 +6,7 @@
 import {
   collection,
   doc,
+  getDoc,
   setDoc,
   getDocs,
   deleteDoc,
@@ -602,9 +603,22 @@ export function isAudioMediaUrl(url?: string | null): boolean {
   return /\.(mp3|wav|m4a|aac|flac|weba|ogg)$/i.test(clean) || clean.includes('/music/');
 }
 
-export function getMediaMimeType(fileName?: string | null, explicitType?: string | null): string {
-  if (explicitType && explicitType.trim() && explicitType !== 'application/octet-stream') {
-    return explicitType.trim();
+export function normalizeMimeType(explicitType?: string | null, fileName?: string | null): string {
+  const raw = (explicitType || '').split(';')[0].trim().toLowerCase();
+  if (raw && raw !== 'application/octet-stream' && raw !== 'binary/octet-stream') {
+    if (raw === 'audio/x-m4a' || raw === 'audio/m4a' || raw === 'audio/mp4a-latm') {
+      return 'audio/mp4';
+    }
+    if (raw === 'audio/mp3') {
+      return 'audio/mpeg';
+    }
+    if (raw === 'audio/x-wav') {
+      return 'audio/wav';
+    }
+    if (raw === 'video/x-m4v') {
+      return 'video/mp4';
+    }
+    return raw;
   }
   const clean = (fileName || '').toLowerCase().split('?')[0];
   if (clean.endsWith('.mp3')) return 'audio/mpeg';
@@ -618,6 +632,10 @@ export function getMediaMimeType(fileName?: string | null, explicitType?: string
   if (clean.endsWith('.mov')) return 'video/quicktime';
   if (clean.endsWith('.mkv')) return 'video/x-matroska';
   return 'video/mp4';
+}
+
+export function getMediaMimeType(fileName?: string | null, explicitType?: string | null): string {
+  return normalizeMimeType(explicitType, fileName);
 }
 
 export function isSupportedAudioFile(file: File): boolean {
@@ -2124,6 +2142,180 @@ export async function uploadBlobChunksToFirestore(
   }
 }
 
+const CLOUD_BLOB_INFLIGHT = new Map<string, Promise<string | null>>();
+let expressServerAvailableCache: boolean | null = null;
+let expressServerCheckPromise: Promise<boolean> | null = null;
+
+/**
+ * Checks once per session whether the current host serves the Express media API
+ * (`/api/health` returns JSON) vs. a static SPA host (returns `text/html` or 404).
+ */
+export async function isExpressMediaServerAvailable(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  if (expressServerAvailableCache !== null) return expressServerAvailableCache;
+  if (expressServerCheckPromise) return expressServerCheckPromise;
+
+  expressServerCheckPromise = (async () => {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      const res = await fetch('/api/health', {
+        method: 'GET',
+        cache: 'no-store',
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (!res.ok || !contentType.includes('application/json')) {
+        expressServerAvailableCache = false;
+        return false;
+      }
+      const data = await res.json().catch(() => null);
+      const ok = Boolean(data && data.ok === true);
+      expressServerAvailableCache = ok;
+      return ok;
+    } catch {
+      expressServerAvailableCache = false;
+      return false;
+    } finally {
+      expressServerCheckPromise = null;
+    }
+  })();
+
+  return expressServerCheckPromise;
+}
+
+function toUint8ArrayFromChunkData(raw: any): Uint8Array | null {
+  if (!raw) return null;
+  if (raw instanceof Uint8Array) return raw;
+  if (typeof raw.toUint8Array === 'function') {
+    return raw.toUint8Array();
+  }
+  if (Array.isArray(raw)) {
+    return new Uint8Array(raw);
+  }
+  if (raw.buffer instanceof ArrayBuffer) {
+    return new Uint8Array(raw.buffer);
+  }
+  return null;
+}
+
+/**
+ * Loads an audio, video, or cover blob directly from Firestore `media_blobs` chunks
+ * in the browser so tracks stream & download seamlessly on static hosts (e.g. tumutenderezesdamusic.site)
+ * without requiring Express server endpoints.
+ */
+export async function loadCloudMediaBlobUrl(
+  blobIdOrUrl?: string | null,
+  options?: {
+    fileNameHint?: string;
+    mimeHint?: string;
+    cacheKey?: string;
+    onProgress?: (percent: number, receivedBytes: number, totalBytes: number) => void;
+  }
+): Promise<string | null> {
+  const raw = (blobIdOrUrl || '').trim();
+  if (!raw) return null;
+  const blobId = extractCloudBlobId(raw) || (/^blob_[a-zA-Z0-9_\-]+$/.test(raw) ? raw : null);
+  if (!blobId) return null;
+
+  const memoryExisting =
+    MEMORY_VIDEO_BLOBS.get(blobId) ||
+    (options?.cacheKey ? MEMORY_VIDEO_BLOBS.get(options.cacheKey) : undefined);
+  if (memoryExisting && memoryExisting.startsWith('blob:')) {
+    return memoryExisting;
+  }
+
+  const inflight = CLOUD_BLOB_INFLIGHT.get(blobId);
+  if (inflight) {
+    return inflight;
+  }
+
+  const task = (async (): Promise<string | null> => {
+    try {
+      const metaSnap = await getDoc(doc(db, 'media_blobs', blobId));
+      if (!metaSnap.exists()) {
+        return null;
+      }
+
+      const meta = metaSnap.data() as {
+        fileName?: string;
+        mimeType?: string;
+        totalSize?: number;
+        totalChunks?: number;
+      };
+
+      const fileName = (meta.fileName || options?.fileNameHint || `${blobId}.m4a`).trim();
+      const resolvedMime = normalizeMimeType(meta.mimeType || options?.mimeHint, fileName);
+      const totalBytes = typeof meta.totalSize === 'number' ? meta.totalSize : 0;
+
+      const chunksSnap = await getDocs(collection(db, 'media_blobs', blobId, 'chunks'));
+      if (chunksSnap.empty) {
+        return null;
+      }
+
+      const sortedChunks = chunksSnap.docs
+        .map((d) => {
+          const data = d.data() as { index?: number; data?: any };
+          const idx = typeof data.index === 'number' ? data.index : parseInt(d.id, 10) || 0;
+          return { idx, bytes: toUint8ArrayFromChunkData(data.data) };
+        })
+        .filter((item): item is { idx: number; bytes: Uint8Array } => Boolean(item.bytes && item.bytes.byteLength > 0))
+        .sort((a, b) => a.idx - b.idx);
+
+      if (sortedChunks.length === 0) {
+        return null;
+      }
+
+      let receivedBytes = 0;
+      const parts: BlobPart[] = [];
+      for (let i = 0; i < sortedChunks.length; i++) {
+        const chunkBytes = sortedChunks[i].bytes;
+        parts.push(new Uint8Array(chunkBytes));
+        receivedBytes += chunkBytes.byteLength;
+        if (options?.onProgress) {
+          const pct = totalBytes > 0
+            ? Math.min(99, Math.round((receivedBytes / totalBytes) * 100))
+            : Math.min(99, Math.round(((i + 1) / sortedChunks.length) * 100));
+          options.onProgress(pct, receivedBytes, totalBytes || receivedBytes);
+        }
+      }
+
+      const blob = new Blob(parts, { type: resolvedMime });
+      if (blob.size <= 0) {
+        return null;
+      }
+
+      if (options?.onProgress) {
+        options.onProgress(100, blob.size, blob.size);
+      }
+
+      const objectUrl = URL.createObjectURL(blob);
+      registerLocalVideoBlob(blobId, objectUrl);
+      if (fileName) registerLocalVideoBlob(fileName, objectUrl);
+      if (options?.cacheKey) registerLocalVideoBlob(options.cacheKey, objectUrl);
+      registerLocalVideoBlob(`/api/videos/stream/${encodeURIComponent(fileName)}?cloudBlob=${encodeURIComponent(blobId)}`, objectUrl);
+
+      // Persist in IndexedDB asynchronously for offline instant replay (ignore quota/Node errors)
+      if (typeof window !== 'undefined' && typeof File !== 'undefined' && window.indexedDB) {
+        const idbKey = options?.cacheKey || blobId;
+        const cachedFile = new File([blob], fileName, { type: resolvedMime });
+        storeLocalVideo(idbKey, cachedFile).catch(() => {});
+      }
+
+      return objectUrl;
+    } catch (err) {
+      console.warn(`Could not assemble cloud media blob (${blobId}) from Firestore:`, err);
+      return null;
+    } finally {
+      CLOUD_BLOB_INFLIGHT.delete(blobId);
+    }
+  })();
+
+  CLOUD_BLOB_INFLIGHT.set(blobId, task);
+  return task;
+}
+
 export async function deleteCloudMediaBlob(blobIdOrPath?: string | null): Promise<void> {
   const blobId = extractCloudBlobId(blobIdOrPath);
   if (!blobId) return;
@@ -2452,21 +2644,92 @@ export async function uploadToBuiltInServer(
         }
       };
 
-      // Emit initial state
-      if (offset > 0) {
-        const startPct = Math.round((offset / totalBytes) * 100);
-        emit(
-          offset,
-          0,
-          'resumed',
-          `Resuming from ${startPct}% (${(offset / (1024 * 1024)).toFixed(1)} MB already uploaded)...`
-        );
-      } else {
-        emit(0, 0, 'uploading', 'Uploading in background at top of device...');
+      const hasExpressBackend = await isExpressMediaServerAvailable();
+
+      let finalStreamUrl = serverStreamUrl;
+      let finalStoragePath = storagePath;
+      let savedToPersistentCloud = false;
+
+      // 1b. Prioritize Persistent Cloud Storage (`media_blobs` in Firestore) for audio & media <= 75MB
+      //     so uploads work on both Express Cloud Run AND static domains (e.g. tumutenderezesdamusic.site)
+      if (totalBytes > 0 && totalBytes <= CLOUD_BLOB_MAX_SIZE && auth.currentUser && !isFirestoreWriteQuotaExhausted()) {
+        try {
+          emit(
+            0,
+            smoothedSpeedMBps || 12.0,
+            'uploading',
+            'Uploading directly to persistent cloud storage...'
+          );
+          const isAudioFile =
+            (file instanceof File && isSupportedAudioFile(file)) || isAudioMediaUrl(cleanName);
+          const cloudBlob = await uploadBlobChunksToFirestore(file, {
+            fileName: cleanName,
+            mimeType: getMediaMimeType(cleanName, file.type),
+            mediaType: isAudioFile ? 'audio' : 'video',
+            isCancelled: () => isCancelled,
+            onProgress: (cloudPct) => {
+              const cloudBytes = Math.round(totalBytes * (cloudPct / 100));
+              emit(
+                cloudBytes,
+                smoothedSpeedMBps || 18.0,
+                'uploading',
+                `Uploading to persistent cloud storage (${cloudPct}%)...`
+              );
+            }
+          });
+          finalStreamUrl = `/api/videos/stream/${encodeURIComponent(cleanName)}?cloudBlob=${encodeURIComponent(cloudBlob.blobId)}`;
+          finalStoragePath = `cloud://media_blobs/${cloudBlob.blobId}/${cleanName}`;
+          registerLocalVideoBlob(finalStreamUrl, localBlobUrl);
+          registerLocalVideoBlob(cloudBlob.blobId, localBlobUrl);
+          savedToPersistentCloud = true;
+
+          // Non-blocking warm-up to Express server disk when Express backend is present (for fast HTTP 206 caching)
+          if (hasExpressBackend && totalBytes <= 25 * 1024 * 1024) {
+            fetch(
+              `/api/videos/upload?filename=${encodeURIComponent(cleanName)}&offset=0&totalSize=${totalBytes}`,
+              {
+                method: 'POST',
+                headers: {
+                  'Content-Type': file.type || 'audio/mpeg',
+                  'X-File-Name': cleanName,
+                  'X-Admin-Role': 'admin',
+                  'X-Upload-Offset': '0',
+                  'X-Total-Size': String(totalBytes)
+                },
+                body: file
+              }
+            ).catch(() => {});
+          }
+        } catch (cloudErr: any) {
+          if (isCancelled) {
+            throw cloudErr;
+          }
+          console.warn('Direct persistent cloud upload fell back to Express server check:', cloudErr);
+        }
       }
 
-      // Main resumable chunk loop
-      while (offset < totalBytes) {
+      if (!savedToPersistentCloud) {
+        if (!hasExpressBackend) {
+          throw new Error(
+            'Persistent cloud upload requires an active admin session (or an Express media backend). Please sign in as Admin and retry.'
+          );
+        }
+
+        // Emit initial state for Express resumable upload (> 75MB video or Firestore quota fallback)
+        if (offset > 0) {
+          const startPct = Math.round((offset / totalBytes) * 100);
+          emit(
+            offset,
+            0,
+            'resumed',
+            `Resuming from ${startPct}% (${(offset / (1024 * 1024)).toFixed(1)} MB already uploaded)...`
+          );
+        } else {
+          emit(0, 0, 'uploading', 'Uploading in background at top of device...');
+        }
+
+        // Main resumable chunk loop (Express App Server)
+        while (offset < totalBytes) {
         if (isCancelled) {
           throw new Error('Upload cancelled by user.');
         }
@@ -2596,51 +2859,20 @@ export async function uploadToBuiltInServer(
           saveUploadCheckpoint(cleanName, offset, totalBytes);
           await waitForResumeOrNetwork('waiting_network');
         }
-      }
-
-      // Sync persistent cloud chunks to Firestore so audio/video survives container restarts & plays across ais-dev/ais-pre/external hosts
-      let finalStreamUrl = serverStreamUrl;
-      let finalStoragePath = storagePath;
-
-      if (totalBytes > 0 && totalBytes <= CLOUD_BLOB_MAX_SIZE && !isCancelled && !isFirestoreWriteQuotaExhausted()) {
-        try {
-          if (auth.currentUser) {
-            emit(
-              Math.round(totalBytes * 0.85),
-              smoothedSpeedMBps || 24.0,
-              'uploading',
-              'Saving permanent cloud backup for all websites...'
-            );
-            const isAudioFile =
-              (file instanceof File && isSupportedAudioFile(file)) || isAudioMediaUrl(cleanName);
-            const cloudBlob = await uploadBlobChunksToFirestore(file, {
-              fileName: cleanName,
-              mimeType: getMediaMimeType(cleanName, file.type),
-              mediaType: isAudioFile ? 'audio' : 'video',
-              isCancelled: () => isCancelled,
-              onProgress: (cloudPct) => {
-                const blendedBytes = Math.round(totalBytes * (0.85 + (cloudPct / 100) * 0.14));
-                emit(
-                  blendedBytes,
-                  smoothedSpeedMBps || 24.0,
-                  'uploading',
-                  `Saving permanent cloud backup (${cloudPct}%)...`
-                );
-              }
-            });
-            finalStreamUrl = `/api/videos/stream/${encodeURIComponent(cleanName)}?cloudBlob=${encodeURIComponent(cloudBlob.blobId)}`;
-            finalStoragePath = `cloud://media_blobs/${cloudBlob.blobId}/${cleanName}`;
-            registerLocalVideoBlob(finalStreamUrl, localBlobUrl);
-          }
-        } catch (cloudErr) {
-          console.warn('Firestore cloud blob backup skipped:', cloudErr);
         }
       }
 
       // Upload 100% Finished!
       saveUploadCheckpoint(cleanName, totalBytes, totalBytes);
       deleteActiveUploadBlob(cleanName).catch(() => {});
-      emit(totalBytes, smoothedSpeedMBps || 28.0, 'completed', 'Upload 100% Finished! Ready to stream everywhere.');
+      emit(
+        totalBytes,
+        smoothedSpeedMBps || 28.0,
+        'completed',
+        savedToPersistentCloud
+          ? 'Upload 100% Saved to Persistent Cloud! Ready to stream everywhere.'
+          : 'Upload 100% Finished on App Server!'
+      );
 
       if (totalBytes <= 100 * 1024 * 1024) {
         storeLocalVideo(cleanName, file).catch(() => {});
@@ -3082,24 +3314,35 @@ export async function downloadMovieVideo(
     }
   }
 
-  // Build list of fetchable URLs: prefer same-origin endpoints or CORS direct, fallback to /api/media/proxy-download
+  const cloudBlobId =
+    extractCloudBlobId(targetUrl) ||
+    extractCloudBlobId(movie.storagePath) ||
+    extractCloudBlobId(movie.audioUrl) ||
+    extractCloudBlobId(movie.videoUrl);
+
+  // Build list of fetchable URLs: prefer same-origin Express endpoints when available, else fallback cleanly
   const fetchCandidates: string[] = [];
+  const hasExpressBackend = targetUrl.startsWith('/') ? await isExpressMediaServerAvailable() : true;
+
   if (targetUrl.includes('/api/videos/stream/')) {
-    const parts = targetUrl.split('/api/videos/stream/');
-    const filePart = parts[1]?.split('?')[0] || '';
-    const cloudBlobId = extractCloudBlobId(targetUrl) || extractCloudBlobId(movie.storagePath);
-    if (filePart) {
-      const blobQuery = cloudBlobId ? `&cloudBlob=${encodeURIComponent(cloudBlobId)}` : '';
-      fetchCandidates.push(`/api/videos/download/${filePart}?title=${encodeURIComponent(downloadFilename)}${blobQuery}`);
+    if (hasExpressBackend) {
+      const parts = targetUrl.split('/api/videos/stream/');
+      const filePart = parts[1]?.split('?')[0] || '';
+      if (filePart) {
+        const blobQuery = cloudBlobId ? `&cloudBlob=${encodeURIComponent(cloudBlobId)}` : '';
+        fetchCandidates.push(`/api/videos/download/${filePart}?title=${encodeURIComponent(downloadFilename)}${blobQuery}`);
+      }
     }
   } else if (targetUrl.startsWith('/')) {
     fetchCandidates.push(targetUrl);
   } else {
-    // Try direct CORS fetch first, then same-origin Node stream proxy (guarantees Android Chrome & desktop work even without bucket CORS)
+    // Try direct CORS fetch first, then same-origin Node stream proxy when available
     fetchCandidates.push(targetUrl);
-    fetchCandidates.push(
-      `/api/media/proxy-download?url=${encodeURIComponent(targetUrl)}&filename=${encodeURIComponent(downloadFilename)}`
-    );
+    if (hasExpressBackend) {
+      fetchCandidates.push(
+        `/api/media/proxy-download?url=${encodeURIComponent(targetUrl)}&filename=${encodeURIComponent(downloadFilename)}`
+      );
+    }
   }
 
   let lastError: Error | null = null;
@@ -3112,9 +3355,16 @@ export async function downloadMovieVideo(
         continue;
       }
 
+      const rawContentType = (response.headers.get('content-type') || '').toLowerCase();
+      // Static SPA hosts return HTTP 200 text/html for /api/* routes — never save HTML as an audio file!
+      if (rawContentType.includes('text/html') || rawContentType.includes('application/json')) {
+        lastError = new Error('Server endpoint returned HTML instead of audio bytes.');
+        continue;
+      }
+
       const contentLengthHeader = response.headers.get('content-length');
       const totalBytes = contentLengthHeader ? parseInt(contentLengthHeader, 10) || 0 : 0;
-      const mimeType = getMediaMimeType(downloadFilename, response.headers.get('content-type') || movie.mimeType);
+      const mimeType = getMediaMimeType(downloadFilename, rawContentType || movie.mimeType);
 
       if (response.body && typeof response.body.getReader === 'function') {
         const reader = response.body.getReader();
@@ -3153,7 +3403,7 @@ export async function downloadMovieVideo(
         return { filename: downloadFilename, bytesDownloaded: blob.size };
       } else {
         const blob = await response.blob();
-        const typedBlob = blob.type ? blob : new Blob([blob], { type: mimeType });
+        const typedBlob = new Blob([blob], { type: mimeType });
         const blobUrl = URL.createObjectURL(typedBlob);
         if (onProgress) {
           onProgress({
@@ -3168,6 +3418,23 @@ export async function downloadMovieVideo(
       }
     } catch (err: any) {
       lastError = err instanceof Error ? err : new Error(String(err));
+    }
+  }
+
+  // Fallback for static hosts (e.g., tumutenderezesdamusic.site): assemble directly from Firestore media_blobs chunks
+  if (cloudBlobId) {
+    const assembledUrl = await loadCloudMediaBlobUrl(cloudBlobId, {
+      fileNameHint: movie.sourceFileName || downloadFilename,
+      mimeHint: movie.mimeType,
+      cacheKey: movie.id,
+      onProgress: onProgress
+        ? (percent, receivedBytes, totalBytes) =>
+            onProgress({ percent, receivedBytes, totalBytes, filename: downloadFilename })
+        : undefined
+    });
+    if (assembledUrl) {
+      triggerInAppBlobDownload(assembledUrl, downloadFilename, false);
+      return { filename: downloadFilename, bytesDownloaded: 0 };
     }
   }
 

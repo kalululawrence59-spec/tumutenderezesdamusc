@@ -38,6 +38,9 @@ import {
   getLocalVideoUrl,
   getFirebaseStorageVideoUrl,
   isAudioMediaUrl,
+  extractCloudBlobId,
+  isExpressMediaServerAvailable,
+  loadCloudMediaBlobUrl,
   SHARED_APP_ORIGIN,
   FALLBACK_VIDEO_MIRRORS
 } from '../services/videoStorage';
@@ -106,9 +109,11 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   const [isLocalFile, setIsLocalFile] = useState<boolean>(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
+  const [isLoadingCloudBlob, setIsLoadingCloudBlob] = useState<boolean>(false);
   const [needsUserInteraction, setNeedsUserInteraction] = useState<boolean>(false);
   const triedFirebaseRefreshRef = useRef<boolean>(false);
   const triedProdOriginFallbackRef = useRef<boolean>(false);
+  const triedCloudBlobRef = useRef<boolean>(false);
   const lastLoadedSrcRef = useRef<string>('');
 
   // Playback state
@@ -261,9 +266,11 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
     setCurrentTime(0);
     setDuration(0);
     setIsBuffering(true);
+    setIsLoadingCloudBlob(false);
     autoPlayPendingRef.current = true;
     triedFirebaseRefreshRef.current = false;
     triedProdOriginFallbackRef.current = false;
+    triedCloudBlobRef.current = false;
     lastLoadedSrcRef.current = '';
 
     const initialNormalized = primarySource
@@ -271,13 +278,24 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
       : movie.storagePath
         ? normalizeVideoUrl(movie.storagePath, movie.title)
         : '';
-    setStreamUrl(initialNormalized);
+
+    const cloudBlobId =
+      extractCloudBlobId(initialNormalized) ||
+      extractCloudBlobId(movie.storagePath) ||
+      extractCloudBlobId(movie.audioUrl) ||
+      extractCloudBlobId(movie.videoUrl);
+
+    // Avoid loading a broken /api/videos/stream/... HTML response before checking host availability
+    if (!initialNormalized.includes('/api/videos/stream/')) {
+      setStreamUrl(initialNormalized);
+    }
 
     const resolveStream = async () => {
-      // 1. Check local memory / IndexedDB blob first for zero-latency playback right after upload
+      // 1. Check local memory / IndexedDB blob first for zero-latency playback right after upload or cache
       try {
         const localBlobUrl =
           (await getLocalVideoUrl(movie.id)) ||
+          (cloudBlobId ? await getLocalVideoUrl(cloudBlobId) : null) ||
           (movie.sourceFileName ? await getLocalVideoUrl(movie.sourceFileName) : null) ||
           (movie.audioUrl ? await getLocalVideoUrl(movie.audioUrl) : null) ||
           (movie.videoUrl ? await getLocalVideoUrl(movie.videoUrl) : null);
@@ -285,17 +303,53 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
           setStreamUrl((prev) => (prev === localBlobUrl ? prev : localBlobUrl));
           setIsLocalFile(true);
           setIsBuffering(false);
+          setIsLoadingCloudBlob(false);
           return;
         }
       } catch (e) {
         console.warn('Could not retrieve local media:', e);
       }
 
-      // 2. Direct Firebase Storage, Built-In Server, Universal Embed, or Cloud URL
+      // 2. Internal /api/videos/stream/... path: use Express HTTP 206 streaming when hosted on Express,
+      //    or assemble directly from Firestore `media_blobs` when running on static hosting (e.g. tumutenderezesdamusic.site)
+      if (initialNormalized && initialNormalized.includes('/api/videos/stream/')) {
+        const hasExpressBackend = await isExpressMediaServerAvailable();
+        if (!isMounted) return;
+
+        if (hasExpressBackend) {
+          setIsLocalFile(false);
+          setStreamUrl(initialNormalized);
+          const activeEl = getMediaElement();
+          if (activeEl && activeEl.currentSrc && activeEl.readyState >= 2) {
+            setIsBuffering(false);
+          }
+          return;
+        }
+
+        if (cloudBlobId) {
+          triedCloudBlobRef.current = true;
+          setIsLoadingCloudBlob(true);
+          const assembledUrl = await loadCloudMediaBlobUrl(cloudBlobId, {
+            fileNameHint: movie.sourceFileName || movie.title,
+            mimeHint: movie.mimeType,
+            cacheKey: movie.id
+          });
+          if (!isMounted) return;
+          setIsLoadingCloudBlob(false);
+          if (assembledUrl) {
+            setStreamUrl(assembledUrl);
+            setIsLocalFile(true);
+            setIsBuffering(false);
+            setPlaybackError(null);
+            return;
+          }
+        }
+      }
+
+      // 3. Direct Firebase Storage, Universal Embed, or external Cloud URL
       if (
         initialNormalized &&
-        (initialNormalized.includes('/api/videos/stream/') ||
-          isUniversalEmbedUrl(initialNormalized) ||
+        (isUniversalEmbedUrl(initialNormalized) ||
           initialNormalized.includes('dropboxusercontent.com') ||
           initialNormalized.includes('dropbox.com') ||
           initialNormalized.includes('firebasestorage.googleapis.com') ||
@@ -313,7 +367,26 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         }
       }
 
-      // 3. Fallback Firebase Cloud Storage / Server Storage path lookup
+      // 4. Fallback cloud:// media blob or Firebase Storage path lookup
+      if (cloudBlobId && !triedCloudBlobRef.current) {
+        triedCloudBlobRef.current = true;
+        setIsLoadingCloudBlob(true);
+        const assembledUrl = await loadCloudMediaBlobUrl(cloudBlobId, {
+          fileNameHint: movie.sourceFileName || movie.title,
+          mimeHint: movie.mimeType,
+          cacheKey: movie.id
+        });
+        if (!isMounted) return;
+        setIsLoadingCloudBlob(false);
+        if (assembledUrl) {
+          setStreamUrl(assembledUrl);
+          setIsLocalFile(true);
+          setIsBuffering(false);
+          setPlaybackError(null);
+          return;
+        }
+      }
+
       try {
         const firebaseStorageUrl = await getFirebaseStorageVideoUrl(movie.id, movie.storagePath);
         if (isMounted && firebaseStorageUrl) {
@@ -325,7 +398,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         console.warn('Firebase Cloud Storage stream resolution warning:', e);
       }
 
-      // 4. Remote URL fallback
+      // 5. Remote URL fallback
       if (isMounted) {
         setIsLocalFile(false);
         setStreamUrl(initialNormalized);
@@ -341,7 +414,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [movie.id, movie.videoUrl, movie.audioUrl, movie.storagePath, movie.sourceFileName, movie.mediaType, movie.title]);
+  }, [movie.id, movie.videoUrl, movie.audioUrl, movie.storagePath, movie.sourceFileName, movie.mimeType, movie.mediaType, movie.title]);
 
   // Check saved progress on load (for long sermon videos / concerts)
   useEffect(() => {
@@ -435,7 +508,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  // Handle Video / Audio Element Errors cleanly with same-origin, shared-host, and storage recovery
+  // Handle Video / Audio Element Errors cleanly with Firestore cloudBlob reconstruction, same-origin, and local recovery
   const handleVideoError = useCallback(
     async (e?: React.SyntheticEvent<HTMLMediaElement>) => {
       const mediaEl = e?.currentTarget || getMediaElement();
@@ -456,7 +529,33 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         }
       }
 
-      // 0b. If same-origin /api/videos/stream/... failed (e.g., on an external static host), try shared Cloud Run origin once
+      // 0b. Try direct client-side Firestore `media_blobs` chunk assembly when cloudBlob ID is present
+      const cloudBlobId =
+        extractCloudBlobId(streamUrl) ||
+        extractCloudBlobId(movie.storagePath) ||
+        extractCloudBlobId(movie.audioUrl) ||
+        extractCloudBlobId(movie.videoUrl);
+
+      if (cloudBlobId && !triedCloudBlobRef.current) {
+        triedCloudBlobRef.current = true;
+        setIsLoadingCloudBlob(true);
+        setIsBuffering(true);
+        const assembledUrl = await loadCloudMediaBlobUrl(cloudBlobId, {
+          fileNameHint: movie.sourceFileName || movie.title,
+          mimeHint: movie.mimeType,
+          cacheKey: movie.id
+        });
+        setIsLoadingCloudBlob(false);
+        if (assembledUrl && assembledUrl !== streamUrl) {
+          setStreamUrl(assembledUrl);
+          setIsLocalFile(true);
+          setPlaybackError(null);
+          setIsBuffering(false);
+          return;
+        }
+      }
+
+      // 0c. Only try shared Cloud Run origin if it actually returns media (not an HTML cookie redirect)
       if (
         !triedProdOriginFallbackRef.current &&
         streamUrl.startsWith('/api/videos/stream/') &&
@@ -464,16 +563,24 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         window.location.origin !== SHARED_APP_ORIGIN
       ) {
         triedProdOriginFallbackRef.current = true;
-        setStreamUrl(`${SHARED_APP_ORIGIN}${streamUrl}`);
-        setPlaybackError(null);
-        setIsBuffering(false);
-        return;
+        try {
+          const sharedUrl = `${SHARED_APP_ORIGIN}${streamUrl}`;
+          const headCheck = await fetch(sharedUrl, { method: 'HEAD' });
+          const cType = (headCheck.headers.get('content-type') || '').toLowerCase();
+          if (headCheck.ok && (cType.startsWith('audio/') || cType.startsWith('video/'))) {
+            setStreamUrl(sharedUrl);
+            setPlaybackError(null);
+            setIsBuffering(false);
+            return;
+          }
+        } catch (_) {}
       }
 
       // 1. Try local cached blob if available
       try {
         const localBlob =
           (await getLocalVideoUrl(movie.id)) ||
+          (cloudBlobId ? await getLocalVideoUrl(cloudBlobId) : null) ||
           (movie.sourceFileName ? await getLocalVideoUrl(movie.sourceFileName) : null);
         if (localBlob && localBlob !== streamUrl) {
           setStreamUrl(localBlob);
@@ -489,7 +596,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         triedFirebaseRefreshRef.current = true;
         try {
           const freshUrl = await getFirebaseStorageVideoUrl(movie.id, movie.storagePath);
-          if (freshUrl && freshUrl !== streamUrl) {
+          if (freshUrl && freshUrl !== streamUrl && !freshUrl.includes('/api/videos/stream/')) {
             setStreamUrl(freshUrl);
             setPlaybackError(null);
             setIsBuffering(false);
@@ -511,9 +618,11 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
       if (streamUrl.includes('/api/videos/stream/')) {
         try {
           const probe = await fetch(streamUrl, { method: 'HEAD' });
-          if (probe.status === 404) {
-            friendlyMsg =
-              'This earlier file was stored on temporary server storage before permanent cloud database persistence was enabled. Please re-upload it once in Admin Studio so it streams permanently on all websites.';
+          const cType = (probe.headers.get('content-type') || '').toLowerCase();
+          if (probe.status === 404 || cType.includes('text/html')) {
+            friendlyMsg = cloudBlobId
+              ? 'Could not reach the cloud audio stream right now. Please check your internet connection and tap Retry.'
+              : 'This earlier file was stored on temporary server storage before permanent cloud database persistence was enabled. Please re-upload it once in Admin Studio so it streams permanently on all websites.';
           }
         } catch (_) {}
       }
@@ -521,6 +630,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
       if (
         isAudio ||
         movie.storagePath ||
+        streamUrl.startsWith('blob:') ||
         streamUrl.includes('firebasestorage') ||
         streamUrl.includes('/api/videos/stream/')
       ) {
@@ -542,13 +652,53 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         setIsBuffering(false);
       }
     },
-    [fallbackIndex, streamUrl, movie.id, movie.sourceFileName, movie.storagePath, movie.title, isAudio, getMediaElement]
+    [
+      fallbackIndex,
+      streamUrl,
+      movie.id,
+      movie.sourceFileName,
+      movie.storagePath,
+      movie.audioUrl,
+      movie.videoUrl,
+      movie.mimeType,
+      movie.title,
+      isAudio,
+      getMediaElement
+    ]
   );
 
   // Manual fallback / retry
-  const retryCurrentStream = () => {
+  const retryCurrentStream = async () => {
     setPlaybackError(null);
     setNeedsUserInteraction(false);
+    triedFirebaseRefreshRef.current = false;
+    triedProdOriginFallbackRef.current = false;
+    triedCloudBlobRef.current = false;
+
+    const cloudBlobId =
+      extractCloudBlobId(streamUrl) ||
+      extractCloudBlobId(movie.storagePath) ||
+      extractCloudBlobId(movie.audioUrl) ||
+      extractCloudBlobId(movie.videoUrl);
+
+    if (cloudBlobId && (!streamUrl || !(await isExpressMediaServerAvailable()))) {
+      triedCloudBlobRef.current = true;
+      setIsBuffering(true);
+      setIsLoadingCloudBlob(true);
+      const assembled = await loadCloudMediaBlobUrl(cloudBlobId, {
+        fileNameHint: movie.sourceFileName || movie.title,
+        mimeHint: movie.mimeType,
+        cacheKey: movie.id
+      });
+      setIsLoadingCloudBlob(false);
+      setIsBuffering(false);
+      if (assembled) {
+        setStreamUrl(assembled);
+        setIsLocalFile(true);
+        return;
+      }
+    }
+
     const mediaEl = getMediaElement();
     if (mediaEl) {
       mediaEl.load();
@@ -1144,13 +1294,18 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
 
           {/* Buffering Spinner (Expanded native player) */}
           {!isMinimized && !isEmbed && isBuffering && !playbackError && (
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-black/30 backdrop-blur-[2px] z-20">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 pointer-events-none bg-black/35 backdrop-blur-[2px] z-20 px-4 text-center">
               <div className="w-12 h-12 rounded-full border-4 border-white/20 border-t-amber-400 animate-spin" />
+              {isLoadingCloudBlob && (
+                <span className="text-xs font-medium text-amber-200 bg-black/75 px-3 py-1 rounded-full border border-amber-500/30">
+                  Loading sacred audio stream...
+                </span>
+              )}
             </div>
           )}
 
           {/* Click to Play Overlay */}
-          {!isMinimized && !isEmbed && (!isPlaying || needsUserInteraction) && !playbackError && (
+          {!isMinimized && !isEmbed && (!isPlaying || needsUserInteraction) && !playbackError && !isLoadingCloudBlob && (
             <button
               type="button"
               onClick={togglePlay}
@@ -1161,55 +1316,57 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
             </button>
           )}
 
-          {/* Resilient Error Overlay */}
+          {/* Resilient Error Overlay (padded top & bottom so it never overlaps mobile header or seek bar) */}
           {!isMinimized && !isEmbed && playbackError && (
-            <div className="absolute inset-0 z-30 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center space-y-4 animate-in fade-in">
-              <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                <AlertTriangle className="w-7 h-7" />
-              </div>
-              <div className="space-y-1.5 max-w-md">
-                <h3 className="text-base font-bold text-white">
-                  {isAudio ? 'Sacred Audio Stream Notice' : 'Video Stream Notice'}
-                </h3>
-                <p className="text-xs text-zinc-300 leading-relaxed">{playbackError}</p>
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={retryCurrentStream}
-                  className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs rounded-xl shadow-lg flex items-center gap-2 transition"
-                >
-                  <RefreshCw className="w-4 h-4" />
-                  <span>Retry Stream</span>
-                </button>
-                {queueLength > 1 && (
+            <div className="absolute inset-0 z-30 bg-black/92 backdrop-blur-md flex flex-col items-center justify-center pt-28 pb-28 sm:pt-20 sm:pb-24 px-4 sm:px-6 text-center overflow-y-auto animate-in fade-in">
+              <div className="flex flex-col items-center space-y-3 sm:space-y-4 my-auto max-w-md w-full">
+                <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                  <AlertTriangle className="w-6 h-6 sm:w-7 sm:h-7" />
+                </div>
+                <div className="space-y-1.5">
+                  <h3 className="text-sm sm:text-base font-bold text-white">
+                    {isAudio ? 'Sacred Audio Stream Notice' : 'Video Stream Notice'}
+                  </h3>
+                  <p className="text-xs text-zinc-300 leading-relaxed">{playbackError}</p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 pt-1">
                   <button
                     type="button"
-                    onClick={handleQueueNext}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-lg flex items-center gap-2 transition"
+                    onClick={retryCurrentStream}
+                    className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs rounded-xl shadow-lg flex items-center gap-1.5 transition"
                   >
-                    <SkipForward className="w-4 h-4" />
-                    <span>Next Song</span>
+                    <RefreshCw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    <span>Retry Stream</span>
                   </button>
-                )}
-                {!isAudio && (
+                  {queueLength > 1 && (
+                    <button
+                      type="button"
+                      onClick={handleQueueNext}
+                      className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-lg flex items-center gap-1.5 transition"
+                    >
+                      <SkipForward className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      <span>Next Song</span>
+                    </button>
+                  )}
+                  {!isAudio && (
+                    <button
+                      type="button"
+                      onClick={switchToBackupStream}
+                      className="px-3.5 py-2 bg-white/15 hover:bg-white/25 text-white font-bold text-xs rounded-xl shadow-lg flex items-center gap-1.5 transition"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      <span>Switch Mirror</span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={switchToBackupStream}
-                    className="px-4 py-2 bg-white/15 hover:bg-white/25 text-white font-bold text-xs rounded-xl shadow-lg flex items-center gap-2 transition"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white font-semibold text-xs rounded-xl border border-white/10 flex items-center gap-1.5 transition"
                   >
-                    <RefreshCw className="w-4 h-4" />
-                    <span>Switch Mirror</span>
+                    <FolderOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    <span>Select Audio / Video File</span>
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white font-semibold text-xs rounded-xl border border-white/10 flex items-center gap-2 transition"
-                >
-                  <FolderOpen className="w-4 h-4" />
-                  <span>Select Audio / Video File</span>
-                </button>
+                </div>
               </div>
             </div>
           )}

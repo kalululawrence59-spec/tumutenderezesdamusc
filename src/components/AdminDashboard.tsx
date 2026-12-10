@@ -150,7 +150,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
   const [showFirebaseGenerator, setShowFirebaseGenerator] = useState<boolean>(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [sourceFileName, setSourceFileName] = useState<string>('');
-  const [uploadDestination, setUploadDestination] = useState<'server' | 'firebase' | 'local'>('server');
+  const [uploadDestination, setUploadDestination] = useState<'server' | 'firebase' | 'local'>('firebase');
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [uploadedStoragePath, setUploadedStoragePath] = useState<string>('');
   const [uploadedMimeType, setUploadedMimeType] = useState<string>('');
@@ -1753,17 +1753,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
                                 <span className="text-zinc-400">Destination:</span>
                                 <button
                                   type="button"
-                                  onClick={() => setUploadDestination('server')}
-                                  className={`px-2 py-0.5 rounded-md font-semibold transition ${
-                                    uploadDestination === 'server'
-                                      ? 'bg-blue-500 text-white'
-                                      : 'bg-white/10 text-zinc-300 hover:bg-white/20'
-                                  }`}
-                                >
-                                  App Server (Temporary)
-                                </button>
-                                <button
-                                  type="button"
                                   onClick={() => setUploadDestination('firebase')}
                                   className={`px-2 py-0.5 rounded-md font-semibold transition ${
                                     uploadDestination === 'firebase'
@@ -1771,7 +1760,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
                                       : 'bg-white/10 text-zinc-300 hover:bg-white/20'
                                   }`}
                                 >
-                                  Firebase Storage (Permanent)
+                                  Persistent Cloud Storage (Recommended)
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setUploadDestination('server')}
+                                  className={`px-2 py-0.5 rounded-md font-semibold transition ${
+                                    uploadDestination === 'server'
+                                      ? 'bg-blue-500 text-white'
+                                      : 'bg-white/10 text-zinc-300 hover:bg-white/20'
+                                  }`}
+                                >
+                                  Cloud + App Server Cache
                                 </button>
                               </div>
 
@@ -1785,9 +1785,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
                               </button>
                             </div>
                             <p className="text-[10px] text-zinc-400 leading-snug">
-                              {uploadDestination === 'server'
-                                ? 'Temporary Server Storage streams immediately while this server is running; cloud chunk backup runs automatically when Firestore quota is available.'
-                                : 'Permanent Cloud Storage requires Firebase Storage enabled in Console (auto-falls back to App Server if unavailable).'}
+                              {uploadDestination === 'firebase'
+                                ? 'Saves new songs permanently to Firebase/Firestore cloud storage so audio streams everywhere (Cloud Run & custom domains).'
+                                : 'Uploads audio up to 75 MB directly to persistent Firestore cloud storage and warms the Express streaming cache when available.'}
                             </p>
                           </div>
                         )}
@@ -2987,12 +2987,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
                 </p>
               </div>
               <a
-                href="/api/project/export-zip"
-                download="tumutendereze-sda-music-source.zip"
+                href="/api/project/export-complete"
+                download="tumutendereze-sda-music-complete.zip"
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition shadow shrink-0"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Download Full .ZIP</span>
+                <span>Download Complete .ZIP</span>
               </a>
             </div>
 

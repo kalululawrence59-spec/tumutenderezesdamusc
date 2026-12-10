@@ -1,7 +1,7 @@
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import { execSync } from 'child_process';
+import { execSync, execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { initializeApp, getApps } from 'firebase/app';
 import {
@@ -298,6 +298,20 @@ function getMimeType(filename: string): string {
     default:
       return 'video/mp4';
   }
+}
+
+function normalizeServedMimeType(mimeType: string | undefined | null, filename: string): string {
+  const raw = (mimeType || '').split(';')[0].trim().toLowerCase();
+  if (!raw || raw === 'application/octet-stream' || raw === 'binary/octet-stream') {
+    return getMimeType(filename);
+  }
+  if (raw === 'audio/x-m4a' || raw === 'audio/m4a' || raw === 'audio/mp4a-latm') {
+    return 'audio/mp4';
+  }
+  if (raw === 'audio/mp3') return 'audio/mpeg';
+  if (raw === 'audio/x-wav') return 'audio/wav';
+  if (raw === 'video/x-m4v') return 'video/mp4';
+  return raw;
 }
 
 async function startServer() {
@@ -683,7 +697,7 @@ async function startServer() {
     }
 
     const totalSize = cloudMeta.totalSize;
-    const contentType = cloudMeta.mimeType || getMimeType(cloudMeta.fileName || req.params.filename || '');
+    const contentType = normalizeServedMimeType(cloudMeta.mimeType, cloudMeta.fileName || req.params.filename || '');
     const parsedRange = parseByteRange(totalSize);
 
     if (parsedRange.status === 416) {
@@ -769,7 +783,7 @@ async function startServer() {
       'Access-Control-Allow-Origin': '*',
       'Cross-Origin-Resource-Policy': 'cross-origin',
       'Content-Length': cloudMeta.totalSize,
-      'Content-Type': cloudMeta.mimeType || getMimeType(safeName),
+      'Content-Type': normalizeServedMimeType(cloudMeta.mimeType, safeName),
       'Content-Disposition': `attachment; filename="${downloadTitle.replace(/"/g, '')}"`,
       'Cache-Control': 'no-store'
     });
@@ -1264,36 +1278,58 @@ async function startServer() {
   });
 
   /**
-   * 7. Full Project Source Code Export (.ZIP)
-   * Allows the owner to download the entire codebase to deploy to their custom domain or host.
+   * 7. Full Project Source Code Export (tumutendereze-sda-music-complete.zip / tumutendereze-sda-music-latest.zip)
+   * Packages the complete, clean project files (excluding node_modules, dist, .git, .backups, .env secrets, and transient media).
    */
-  app.get('/api/project/export-zip', (_req, res) => {
-    const zipPath = path.join(__dirname, 'uploads', 'tumutendereze-sda-music-source.zip');
+  const serveSourceZip = (zipFilename: string, _req: express.Request, res: express.Response) => {
+    const zipPath = path.join(__dirname, 'uploads', zipFilename);
     try {
-      const shouldRebuild = !fs.existsSync(zipPath) || (Date.now() - fs.statSync(zipPath).mtimeMs > 5 * 60 * 1000);
-      if (shouldRebuild) {
-        execSync(
-          `python3 -c "import os, zipfile; zip_path = 'uploads/tumutendereze-sda-music-source.zip'; exclude_dirs = {'node_modules', '.git', 'dist', '.aistudio'}; zf = zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED); [zf.write(os.path.join(root, f), os.path.relpath(os.path.join(root, f), '.')) for root, dirs, files in os.walk('.') if not dirs.intersection_update(exclude_dirs) for f in files if not f.endswith('.zip') and not f.endswith('.tar.gz')]; zf.close()"`
-        );
+      const needsBuild = !fs.existsSync(zipPath) || (Date.now() - fs.statSync(zipPath).mtimeMs > 60 * 1000);
+      if (needsBuild) {
+        const pyScript = [
+          'import os, zipfile',
+          `zip_path = 'uploads/${zipFilename}'`,
+          "exclude_dirs = {'node_modules', '.git', 'dist', '.aistudio', '.backups'}",
+          "exclude_files = {'.env', '.env.local', '.env.production'}",
+          "with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:",
+          "    for root, dirs, files in os.walk('.'):",
+          "        rel_root = os.path.relpath(root, '.').replace(os.sep, '/')",
+          "        dirs[:] = sorted(d for d in dirs if d not in exclude_dirs and not (rel_root == 'uploads' and d in {'videos', 'images'}))",
+          '        for f in sorted(files):',
+          "            if f in exclude_files or f.endswith('.zip') or f.endswith('.tar.gz') or f == 'server-catalog.json':",
+          '                continue',
+          '            full_path = os.path.join(root, f)',
+          "            arc_path = os.path.relpath(full_path, '.').replace(os.sep, '/')",
+          '            zf.write(full_path, arc_path)'
+        ].join('\n');
+        execFileSync('python3', ['-c', pyScript], { cwd: __dirname });
       }
 
       if (fs.existsSync(zipPath)) {
         res.setHeader('Content-Type', 'application/zip');
-        res.setHeader('Content-Disposition', 'attachment; filename="tumutendereze-sda-music-source.zip"');
+        res.setHeader('Content-Disposition', `attachment; filename="${zipFilename}"`);
+        res.setHeader('Cache-Control', 'no-store');
         fs.createReadStream(zipPath).pipe(res);
       } else {
-        res.status(500).json({ error: 'Failed to generate project archive' });
+        res.status(500).json({ error: 'Failed to generate complete project archive' });
       }
     } catch (err: any) {
       if (fs.existsSync(zipPath)) {
         res.setHeader('Content-Type', 'application/zip');
-        res.setHeader('Content-Disposition', 'attachment; filename="tumutendereze-sda-music-source.zip"');
+        res.setHeader('Content-Disposition', `attachment; filename="${zipFilename}"`);
+        res.setHeader('Cache-Control', 'no-store');
         fs.createReadStream(zipPath).pipe(res);
       } else {
         res.status(500).json({ error: 'Export failed: ' + (err?.message || err) });
       }
     }
-  });
+  };
+
+  app.get('/api/project/export-complete', (req, res) => serveSourceZip('tumutendereze-sda-music-complete.zip', req, res));
+  app.get('/tumutendereze-sda-music-complete.zip', (req, res) => serveSourceZip('tumutendereze-sda-music-complete.zip', req, res));
+  app.get('/api/project/export-zip', (req, res) => serveSourceZip('tumutendereze-sda-music-complete.zip', req, res));
+  app.get('/api/project/export-latest', (req, res) => serveSourceZip('tumutendereze-sda-music-latest.zip', req, res));
+  app.get('/tumutendereze-sda-music-latest.zip', (req, res) => serveSourceZip('tumutendereze-sda-music-latest.zip', req, res));
 
   /**
    * 8. InfinityFree htdocs Ready ZIP Export
