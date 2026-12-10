@@ -118,8 +118,10 @@ export const AdsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (!adsConfig.enabled) return;
 
-    // 2. Inject official adsbygoogle.js script
-    const existingScript = document.querySelector(`script[data-adsense-id="${cleanClientId}"]`);
+    // 2. Inject official adsbygoogle.js script only if not already present in the document
+    const existingScript = document.querySelector(
+      `script[data-adsense-id="${cleanClientId}"], script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]`
+    );
     if (existingScript) return;
 
     try {
