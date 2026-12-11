@@ -1,194 +1,237 @@
 import React from 'react';
-import { 
-  Play, 
-  Plus, 
-  Check, 
-  Info, 
-  Share2, 
-  Star,
+import {
+  Play,
+  Heart,
+  Info,
+  Share2,
   Download,
-  Music,
-  Video,
-  BookOpen,
   RefreshCw
 } from 'lucide-react';
 import { Movie } from '../types';
 import { useMovies } from '../context/MovieContext';
+import { sdaHymnalCover } from '../assets/mediaAssets';
+
+const FALLBACK_ARTWORK = sdaHymnalCover;
 
 interface MovieCardProps {
   movie: Movie;
   layout?: 'shelf' | 'grid';
+  variant?: 'music' | 'video';
   queue?: Movie[];
   queueLabel?: string;
 }
 
-export const MovieCard: React.FC<MovieCardProps> = ({ movie, layout = 'shelf', queue, queueLabel }) => {
+export const MovieCard: React.FC<MovieCardProps> = ({
+  movie,
+  layout = 'grid',
+  variant,
+  queue,
+  queueLabel
+}) => {
   const { openPlayer, openDetail, openShare, isInWatchlist, toggleWatchlist, downloadMovie, downloadTasks } = useMovies();
   const inWatchlist = isInWatchlist(movie.id);
   const activeDownload = downloadTasks.find((t) => t.movieId === movie.id && t.status === 'downloading');
 
-  return (
-    <div className={`group relative flex flex-col transition-all duration-300 ${
-      layout === 'shelf' ? 'w-[195px] sm:w-[225px] shrink-0' : 'w-full'
-    }`}>
-      {/* Cover / Poster Container */}
-      <div
-        onClick={() => openPlayer(movie, queue, queueLabel)}
-        className="relative aspect-[4/5] sm:aspect-square w-full rounded-2xl overflow-hidden bg-zinc-900 border border-white/10 shadow-lg group-hover:border-amber-500/60 group-hover:shadow-2xl group-hover:shadow-amber-950/30 transition-all duration-300 cursor-pointer"
+  const resolvedVariant: 'music' | 'video' =
+    variant || (movie.mediaType === 'audio' ? 'music' : 'video');
+
+  const artworkSrc = movie.posterUrl || movie.backdropUrl || FALLBACK_ARTWORK;
+  const thumbnailSrc = movie.backdropUrl || movie.posterUrl || FALLBACK_ARTWORK;
+  const artistName = movie.artistOrChoir || movie.director || 'SDA Choir';
+
+  const formatDurationLabel = (mins?: number) => {
+    const safeMins = typeof mins === 'number' && mins > 0 ? Math.round(mins) : 4;
+    return `${safeMins}:00`;
+  };
+
+  if (resolvedVariant === 'video') {
+    return (
+      <article
+        className={`group flex flex-col bg-white rounded-2xl border border-blue-100 shadow-sm hover:shadow-md hover:border-blue-300 transition-all overflow-hidden ${
+          layout === 'shelf' ? 'w-[220px] sm:w-[260px] shrink-0' : 'w-full'
+        }`}
       >
-        <img
-          src={movie.posterUrl}
-          alt={movie.title}
-          loading="lazy"
-          className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500 ease-out"
-        />
+        {/* 16:9 Video Thumbnail */}
+        <div
+          onClick={() => openPlayer(movie, queue, queueLabel)}
+          className="relative aspect-video w-full bg-[#0B1F4D] overflow-hidden cursor-pointer"
+        >
+          <img
+            src={thumbnailSrc}
+            alt={movie.title}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={(e) => {
+              const target = e.currentTarget as HTMLImageElement;
+              if (target.src !== window.location.origin + FALLBACK_ARTWORK) {
+                target.src = FALLBACK_ARTWORK;
+              }
+            }}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#08163A]/70 via-[#08163A]/15 to-transparent" />
 
-        {/* Hover Overlay with Quick Controls (Desktop hover) */}
-        <div className="hidden sm:flex absolute inset-0 bg-gradient-to-t from-[#080C14] via-[#080C14]/75 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex-col justify-between p-3.5">
-          
-          {/* Top Row: Category tag, Hymn badge & Share */}
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400 truncate max-w-[130px]">
-              {movie.genre}
+          {/* Centered Play Button */}
+          <div className="absolute inset-0 flex items-center justify-center">
+            <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-amber-400 group-hover:bg-amber-300 text-[#0B1F4D] flex items-center justify-center shadow-lg transition-transform group-hover:scale-105">
+              <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-[#0B1F4D] translate-x-0.5" />
             </span>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                openShare(movie);
-              }}
-              title="Share Track"
-              className="p-1.5 rounded-full bg-black/70 hover:bg-amber-500 hover:text-black text-white backdrop-blur-md transition-colors"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-            </button>
           </div>
 
-          {/* Center Play Button */}
-          <div className="flex justify-center my-auto">
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                openPlayer(movie, queue, queueLabel);
-              }}
-              className="w-13 h-13 rounded-full bg-amber-500 hover:bg-amber-400 text-black flex items-center justify-center shadow-xl shadow-amber-950/60 transform hover:scale-110 active:scale-95 transition-all"
-              title={`Play ${movie.title}`}
+          {/* Duration Badge */}
+          <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-[#0B1F4D]/85 text-white text-[10px] sm:text-[11px] font-semibold tabular-nums">
+            {formatDurationLabel(movie.durationMinutes)}
+          </span>
+        </div>
+
+        {/* Video Info & Actions */}
+        <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between gap-2">
+          <div className="min-w-0 space-y-0.5">
+            <h3
+              onClick={() => openPlayer(movie, queue, queueLabel)}
+              className="text-xs sm:text-sm font-bold text-[#0B1F4D] group-hover:text-blue-700 transition-colors line-clamp-2 leading-snug cursor-pointer"
+              title={movie.title}
             >
-              <Play className="w-6 h-6 fill-black text-black ml-0.5" />
-            </button>
+              {movie.title}
+            </h3>
+            <p className="text-[11px] sm:text-xs text-blue-700 font-medium truncate">
+              {artistName}
+            </p>
           </div>
 
-          {/* Bottom Action Bar */}
-          <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-white/15">
+          <div className="flex items-center justify-between gap-1 pt-1 border-t border-blue-50">
             <button
+              type="button"
+              onClick={() => openPlayer(movie, queue, queueLabel)}
+              className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#0B1F4D] hover:bg-blue-900 text-white text-[11px] font-bold flex items-center justify-center gap-1 transition-colors min-h-[34px] cursor-pointer"
+            >
+              <Play className="w-3 h-3 fill-amber-400 text-amber-400" />
+              <span>Watch</span>
+            </button>
+
+            <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 toggleWatchlist(movie);
               }}
-              className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition-colors ${
-                inWatchlist 
-                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' 
-                  : 'bg-white/20 hover:bg-white/30 text-white'
+              aria-label={inWatchlist ? 'Remove from Favorites' : 'Add to Favorites'}
+              title={inWatchlist ? 'Saved in Favorites' : 'Save to Favorites'}
+              className={`p-1.5 rounded-lg border transition-colors min-w-[34px] min-h-[34px] flex items-center justify-center cursor-pointer ${
+                inWatchlist
+                  ? 'bg-amber-50 border-amber-300 text-amber-600'
+                  : 'bg-blue-50/70 border-blue-100 text-slate-500 hover:text-blue-700'
               }`}
             >
-              {inWatchlist ? <Check className="w-3.5 h-3.5 text-amber-400" /> : <Plus className="w-3.5 h-3.5" />}
-              <span>{inWatchlist ? 'In Playlist' : 'Playlist'}</span>
+              <Heart className={`w-3.5 h-3.5 ${inWatchlist ? 'fill-amber-400 text-amber-500' : ''}`} />
             </button>
 
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 downloadMovie(movie);
               }}
               disabled={Boolean(activeDownload)}
-              className="p-1.5 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 disabled:opacity-75 text-white transition-colors flex items-center gap-1"
+              aria-label={`Download ${movie.title}`}
               title={`Download ${movie.title}`}
+              className="p-1.5 rounded-lg bg-blue-50/70 hover:bg-blue-100 border border-blue-100 text-blue-700 disabled:opacity-60 transition-colors min-w-[34px] min-h-[34px] flex items-center justify-center cursor-pointer"
             >
               {activeDownload ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span className="text-[10px] font-bold">{activeDownload.percent}%</span>
-                </>
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <Download className="w-4 h-4" />
+                <Download className="w-3.5 h-3.5" />
               )}
             </button>
-
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                openDetail(movie);
-              }}
-              className="p-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white transition-colors"
-              title="Lyrics & Details"
-            >
-              <Info className="w-4 h-4" />
-            </button>
           </div>
-
         </div>
+      </article>
+    );
+  }
 
-        {/* Top Badges: Media Type & Hymn Number */}
-        <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 sm:group-hover:opacity-0 transition-opacity">
-          {movie.hymnNumber ? (
-            <span className="flex items-center gap-1 bg-amber-500/90 text-black backdrop-blur-md px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider shadow">
-              <BookOpen className="w-3 h-3" />
-              <span>Hymn #{movie.hymnNumber}</span>
-            </span>
-          ) : (
-            <span className="flex items-center gap-1 bg-black/75 text-zinc-200 backdrop-blur-md px-2 py-0.5 rounded-md text-[10px] font-semibold border border-white/10">
-              {movie.mediaType === 'audio' ? <Music className="w-3 h-3 text-amber-400" /> : <Video className="w-3 h-3 text-amber-400" />}
-              <span>{movie.mediaType === 'audio' ? 'Audio' : 'Video'}</span>
-            </span>
-          )}
+  // Music Card (Album Artwork + Song Title + Artist/Choir + Play Controls)
+  return (
+    <article
+      className={`group flex flex-col bg-white rounded-2xl border border-blue-100 shadow-sm hover:shadow-md hover:border-blue-300 transition-all overflow-hidden ${
+        layout === 'shelf' ? 'w-[175px] sm:w-[215px] shrink-0' : 'w-full'
+      }`}
+    >
+      {/* Square Album Artwork */}
+      <div
+        onClick={() => openPlayer(movie, queue, queueLabel)}
+        className="relative aspect-square w-full bg-[#0B1F4D] overflow-hidden cursor-pointer"
+      >
+        <img
+          src={artworkSrc}
+          alt={movie.title}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={(e) => {
+            const target = e.currentTarget as HTMLImageElement;
+            if (target.src !== window.location.origin + FALLBACK_ARTWORK) {
+              target.src = FALLBACK_ARTWORK;
+            }
+          }}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#08163A]/60 via-transparent to-transparent opacity-80" />
 
-          {movie.isSabbathSpecial && (
-            <span className="bg-amber-400 text-black px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider">
-              Sabbath
-            </span>
-          )}
-        </div>
+        {/* Quick Play Button on Artwork */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            openPlayer(movie, queue, queueLabel);
+          }}
+          aria-label={`Play ${movie.title}`}
+          className="absolute bottom-2.5 right-2.5 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-amber-400 hover:bg-amber-300 text-[#0B1F4D] flex items-center justify-center shadow-lg transition-transform group-hover:scale-105 cursor-pointer"
+        >
+          <Play className="w-4 h-4 fill-[#0B1F4D] translate-x-0.5" />
+        </button>
 
-        {/* Persistent subtle rating corner */}
-        <div className="absolute top-2 right-2 z-10 flex items-center gap-1 bg-black/70 backdrop-blur-md px-2 py-0.5 rounded-md text-[11px] font-bold text-amber-400 border border-white/10 sm:group-hover:opacity-0 transition-opacity">
-          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-          <span>{movie.rating.toFixed(1)}</span>
-        </div>
+        {/* Top-Right Favorite Toggle */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleWatchlist(movie);
+          }}
+          aria-label={inWatchlist ? 'Remove from Favorites' : 'Add to Favorites'}
+          className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-[#0B1F4D] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+        >
+          <Heart className={`w-4 h-4 ${inWatchlist ? 'fill-amber-400 text-amber-500' : 'text-[#0B1F4D]'}`} />
+        </button>
       </div>
 
-      {/* Song & Choir Information (Clean typographic hierarchy) */}
-      <div className="pt-2.5 space-y-1">
-        <h3 
-          onClick={() => openDetail(movie)}
-          className="text-sm font-semibold text-white group-hover:text-amber-400 transition-colors truncate cursor-pointer"
-          title={movie.title}
-        >
-          {movie.title}
-        </h3>
-        
-        {/* Choir / Artist / Quartet Name */}
-        <p className="text-xs text-amber-300/90 font-medium truncate">
-          {movie.artistOrChoir || movie.director || 'SDA Choir & Quartet'}
-        </p>
-
-        <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
-          <span>{movie.releaseYear}</span>
-          <span aria-hidden="true" className="text-zinc-600">·</span>
-          <span className="truncate max-w-[90px]">{movie.genre}</span>
-          <span aria-hidden="true" className="text-zinc-600">·</span>
-          <span>{movie.durationMinutes}m</span>
+      {/* Song Details & Play Controls */}
+      <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between gap-2">
+        <div className="min-w-0 space-y-0.5">
+          <h3
+            onClick={() => openDetail(movie)}
+            className="text-xs sm:text-sm font-bold text-[#0B1F4D] group-hover:text-blue-700 transition-colors truncate cursor-pointer"
+            title={movie.title}
+          >
+            {movie.title}
+          </h3>
+          <p className="text-[11px] sm:text-xs text-blue-700 font-medium truncate">
+            {artistName}
+          </p>
+          <p className="text-[11px] text-slate-500 truncate">
+            {movie.genre} · {movie.durationMinutes}m
+          </p>
         </div>
 
-        {/* Always-tappable Touch Controls (Play + Download without requiring hover) */}
-        <div className="flex items-center gap-1.5 pt-1.5">
+        {/* Always-Tappable Touch Controls */}
+        <div className="flex items-center gap-1.5 pt-1 border-t border-blue-50">
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               openPlayer(movie, queue, queueLabel);
             }}
-            className="flex-1 py-1.5 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 text-black text-[11px] font-black flex items-center justify-center gap-1 transition"
+            className="flex-1 py-1.5 px-2.5 rounded-lg bg-[#0B1F4D] hover:bg-blue-900 active:scale-[0.98] text-white text-[11px] font-bold flex items-center justify-center gap-1 transition min-h-[34px] cursor-pointer"
           >
-            <Play className="w-3 h-3 fill-black" />
+            <Play className="w-3 h-3 fill-amber-400 text-amber-400" />
             <span>Play</span>
           </button>
 
@@ -199,23 +242,44 @@ export const MovieCard: React.FC<MovieCardProps> = ({ movie, layout = 'shelf', q
               downloadMovie(movie);
             }}
             disabled={Boolean(activeDownload)}
-            className="flex-1 py-1.5 px-2.5 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 active:scale-95 disabled:opacity-75 text-white text-[11px] font-bold flex items-center justify-center gap-1 transition"
+            aria-label={`Download ${movie.title}`}
             title={`Download ${movie.title}`}
+            className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-100 text-blue-700 disabled:opacity-60 transition min-w-[34px] min-h-[34px] flex items-center justify-center cursor-pointer"
           >
             {activeDownload ? (
-              <>
-                <RefreshCw className="w-3 h-3 animate-spin" />
-                <span>{activeDownload.percent}%</span>
-              </>
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <>
-                <Download className="w-3 h-3" />
-                <span>Download</span>
-              </>
+              <Download className="w-3.5 h-3.5" />
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              openDetail(movie);
+            }}
+            aria-label={`Lyrics and details for ${movie.title}`}
+            title="Lyrics & Details"
+            className="hidden sm:flex p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-100 text-slate-600 hover:text-[#0B1F4D] transition min-w-[34px] min-h-[34px] items-center justify-center cursor-pointer"
+          >
+            <Info className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              openShare(movie);
+            }}
+            aria-label={`Share ${movie.title}`}
+            title="Share Track"
+            className="hidden sm:flex p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-100 text-slate-600 hover:text-[#0B1F4D] transition min-w-[34px] min-h-[34px] items-center justify-center cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
-    </div>
+    </article>
   );
 };

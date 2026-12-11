@@ -1,29 +1,29 @@
 import React, { useState } from 'react';
-import { 
-  Heart, 
-  MessageSquare, 
-  Play, 
-  Bookmark, 
-  Check, 
-  Plus, 
-  Star, 
-  Share2, 
-  Music,
-  Filter
+import {
+  Heart,
+  MessageSquare,
+  Play,
+  Bookmark,
+  Check,
+  Plus,
+  Star,
+  Music
 } from 'lucide-react';
 import { useMovies } from '../context/MovieContext';
-import { Movie, GenreType } from '../types';
+import { GenreType } from '../types';
+import { sdaHymnalCover } from '../assets/mediaAssets';
+
+const FALLBACK_ARTWORK = sdaHymnalCover;
 
 export const CommunityFeed: React.FC = () => {
-  const { 
-    movies, 
-    recommendations, 
-    likeRecommendation, 
-    openPlayer, 
-    openShare, 
+  const {
+    movies,
+    recommendations,
+    likeRecommendation,
+    openPlayer,
     openRecommend,
-    isInWatchlist, 
-    toggleWatchlist 
+    isInWatchlist,
+    toggleWatchlist
   } = useMovies();
 
   const [selectedGenreFilter, setSelectedGenreFilter] = useState<GenreType | 'All'>('All');
@@ -33,54 +33,52 @@ export const CommunityFeed: React.FC = () => {
   const handleLike = (recId: string) => {
     if (likedIds.has(recId)) return;
     likeRecommendation(recId);
-    setLikedIds(prev => new Set(prev).add(recId));
+    setLikedIds((prev) => new Set(prev).add(recId));
   };
 
-  const filteredRecs = recommendations.filter(rec => {
+  const filteredRecs = recommendations.filter((rec) => {
     if (selectedGenreFilter === 'All') return true;
     return rec.genre === selectedGenreFilter;
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      
-      {/* Top Banner */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/10 pb-6">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-blue-100 pb-5">
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400 mb-1">
+          <div className="flex items-center gap-2 text-xs font-bold text-blue-700 mb-1">
             <MessageSquare className="w-4 h-4" />
-            <span>Community Sacred Song Picks</span>
+            <span>Community Song Picks</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-            Listener Reviews & Sacred Picks
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B1F4D] tracking-tight">
+            Listener Reviews &amp; Favorites
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            Real reviews and recommendations posted by listeners across Choirs, Quartets, and Hymns.
+          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+            Recommendations shared by worshippers across Choirs, Quartets, and Hymns.
           </p>
         </div>
 
-        {/* Action button: Write a Recommendation */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setPickMovieOpen(true)}
-            className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs sm:text-sm font-bold flex items-center gap-2 transition-all shadow-lg shadow-amber-950/40"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Recommend a Track</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setPickMovieOpen(true)}
+          className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0B1F4D] text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition-all shadow-sm min-h-[44px] self-start md:self-auto"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Recommend a Track</span>
+        </button>
       </div>
 
-      {/* Genre Filter Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+      {/* Filter Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
         {(['All', 'Choirs & Choral', 'Acapella & Quartets', 'Hymns & Vespers', 'Youth & Praise'] as (GenreType | 'All')[]).map((genre) => (
           <button
             key={genre}
+            type="button"
             onClick={() => setSelectedGenreFilter(genre)}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
               selectedGenreFilter === genre
-                ? 'bg-amber-500 text-black font-bold shadow-md shadow-amber-950/40'
-                : 'bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white border border-white/5'
+                ? 'bg-[#0B1F4D] text-white shadow-sm'
+                : 'bg-white hover:bg-blue-50 text-[#0B1F4D] border border-blue-100'
             }`}
           >
             {genre}
@@ -88,164 +86,174 @@ export const CommunityFeed: React.FC = () => {
         ))}
       </div>
 
-      {/* Recommendations Feed Grid */}
+      {/* Recommendations Grid */}
       {filteredRecs.length === 0 ? (
-        <div className="text-center py-16 bg-[#121824]/50 border border-white/5 rounded-3xl p-8 space-y-3">
-          <Music className="w-12 h-12 text-zinc-600 mx-auto" />
-          <h3 className="text-base font-bold text-white">No recommendations in this category yet</h3>
-          <p className="text-xs text-zinc-400 max-w-sm mx-auto">
-            Be the first to share your thoughts on a sacred song or hymn with the community!
+        <div className="text-center py-16 bg-white border border-blue-100 rounded-3xl p-8 space-y-3 shadow-sm">
+          <Music className="w-12 h-12 text-blue-300 mx-auto" />
+          <h3 className="text-base font-bold text-[#0B1F4D]">No recommendations in this category yet</h3>
+          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            Be the first to share your favorite Adventist hymn or choir performance with the community.
           </p>
           <button
+            type="button"
             onClick={() => setPickMovieOpen(true)}
-            className="px-4 py-2 rounded-xl bg-amber-500 text-black text-xs font-bold mt-2 shadow"
+            className="px-4 py-2.5 rounded-xl bg-amber-400 text-[#0B1F4D] text-xs font-extrabold mt-2 shadow-sm min-h-[44px]"
           >
             Write Recommendation
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
           {filteredRecs.map((rec) => {
-            const movie = movies.find(m => m.id === rec.movieId);
+            const movie = movies.find((m) => m.id === rec.movieId);
             const inWl = movie ? isInWatchlist(movie.id) : false;
             const isLiked = likedIds.has(rec.id);
 
             return (
-              <div 
+              <div
                 key={rec.id}
-                className="bg-[#121824] border border-white/10 rounded-2xl p-5 flex flex-col justify-between hover:border-red-500/30 transition-all shadow-xl group"
+                className="bg-white border border-blue-100 rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-blue-300 transition-all shadow-sm hover:shadow-md"
               >
-                {/* Reviewer Header */}
-                <div className="flex items-center justify-between gap-3 pb-4 border-b border-white/5">
+                <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-blue-50">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <img
-                      src={rec.userAvatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${rec.userId}`}
-                      alt={rec.userName}
-                      className="w-8 h-8 rounded-full object-cover ring-1 ring-white/10 shrink-0"
-                    />
+                    {rec.userAvatar ? (
+                      <img
+                        src={rec.userAvatar}
+                        alt={rec.userName}
+                        referrerPolicy="no-referrer"
+                        className="w-8 h-8 rounded-full object-cover ring-1 ring-blue-100 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-8 h-8 rounded-full bg-[#0B1F4D] text-amber-400 flex items-center justify-center text-xs font-bold shrink-0">
+                        {rec.userName.charAt(0)}
+                      </div>
+                    )}
                     <div className="min-w-0">
-                      <h4 className="text-xs font-bold text-white truncate">{rec.userName}</h4>
-                      <p className="text-[10px] text-zinc-400">
+                      <h4 className="text-xs font-bold text-[#0B1F4D] truncate">{rec.userName}</h4>
+                      <p className="text-[11px] text-slate-500">
                         {new Date(rec.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded-md border border-amber-500/20 text-xs font-bold shrink-0">
-                    <Star className="w-3 h-3 fill-amber-400" />
-                    <span>{rec.rating.toFixed(1)}/10</span>
+                  <div className="flex items-center gap-1 text-[#0B1F4D] text-xs font-extrabold shrink-0">
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    <span className="tabular-nums">{rec.rating.toFixed(1)}</span>
                   </div>
                 </div>
 
-                {/* Movie Preview Card */}
-                <div className="py-4 flex gap-3.5 items-center">
+                <div className="py-3.5 flex gap-3 items-center">
                   <img
-                    src={rec.posterUrl || movie?.posterUrl}
+                    src={rec.posterUrl || movie?.posterUrl || FALLBACK_ARTWORK}
                     alt={rec.movieTitle}
-                    className="w-16 h-24 object-cover rounded-xl shrink-0 border border-white/10 shadow"
+                    referrerPolicy="no-referrer"
+                    className="w-16 h-16 object-cover rounded-xl shrink-0 border border-blue-100"
                   />
                   <div className="min-w-0 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-red-400">
+                    <span className="text-[11px] font-bold text-blue-700">
                       {rec.genre || movie?.genre}
                     </span>
-                    <h3 className="text-sm font-bold text-white truncate">{rec.movieTitle}</h3>
-                    <blockquote className="text-xs text-zinc-300 italic line-clamp-3 leading-relaxed">
-                      "{rec.comment}"
+                    <h3 className="text-sm font-bold text-[#0B1F4D] truncate">{rec.movieTitle}</h3>
+                    <blockquote className="text-xs text-slate-600 italic line-clamp-3 leading-relaxed">
+                      &ldquo;{rec.comment}&rdquo;
                     </blockquote>
                   </div>
                 </div>
 
-                {/* Card Footer Actions */}
-                <div className="pt-4 border-t border-white/5 flex items-center justify-between text-xs">
-                  {/* Like Button */}
+                <div className="pt-3 border-t border-blue-50 flex items-center justify-between text-xs">
                   <button
+                    type="button"
                     onClick={() => handleLike(rec.id)}
-                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-colors ${
-                      isLiked 
-                        ? 'text-red-400 bg-red-500/10 font-bold' 
-                        : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-colors ${
+                      isLiked
+                        ? 'text-blue-700 bg-blue-50 font-bold'
+                        : 'text-slate-500 hover:text-[#0B1F4D] hover:bg-blue-50'
                     }`}
                   >
-                    <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-red-400 text-red-400' : ''}`} />
-                    <span>{rec.likesCount}</span>
+                    <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-amber-400 text-amber-500' : ''}`} />
+                    <span className="tabular-nums">{rec.likesCount}</span>
                   </button>
 
-                  {/* Play & Watchlist Shortcuts */}
                   <div className="flex items-center gap-2">
                     {movie && (
                       <>
                         <button
+                          type="button"
                           onClick={() => toggleWatchlist(movie)}
                           className={`p-1.5 rounded-lg border transition-colors ${
-                            inWl 
-                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' 
-                              : 'bg-white/5 hover:bg-white/10 text-zinc-300 border-white/10'
+                            inWl
+                              ? 'bg-amber-50 text-amber-600 border-amber-200'
+                              : 'bg-blue-50/60 hover:bg-blue-100 text-[#0B1F4D] border-blue-100'
                           }`}
-                          title={inWl ? 'In Worship Playlist' : 'Add to Worship Playlist'}
+                          title={inWl ? 'Saved in Favorites' : 'Add to Favorites'}
                         >
-                          {inWl ? <Check className="w-3.5 h-3.5 text-amber-400" /> : <Bookmark className="w-3.5 h-3.5" />}
+                          {inWl ? <Check className="w-3.5 h-3.5 text-amber-500" /> : <Bookmark className="w-3.5 h-3.5" />}
                         </button>
 
                         <button
+                          type="button"
                           onClick={() => openPlayer(movie)}
-                          className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold flex items-center gap-1 transition-colors"
+                          className="px-3 py-1.5 rounded-lg bg-[#0B1F4D] hover:bg-blue-900 text-white font-bold flex items-center gap-1 transition-colors"
                         >
-                          <Play className="w-3 h-3 fill-black text-black" />
-                          <span>Stream</span>
+                          <Play className="w-3 h-3 fill-amber-400 text-amber-400" />
+                          <span>Play</span>
                         </button>
                       </>
                     )}
                   </div>
                 </div>
-
               </div>
             );
           })}
         </div>
       )}
 
-      {/* Pick Movie to Recommend Modal */}
+      {/* Pick Song Modal */}
       {pickMovieOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="relative w-full max-w-md bg-[#121824] border border-white/10 rounded-3xl p-6 space-y-4">
-            <h3 className="text-base font-bold text-white">Select a song or hymn to recommend</h3>
-            <p className="text-xs text-zinc-400">Choose from the TUMUTENDEREZE SDA MUSIC sacred catalog:</p>
-            
+        <div className="fixed inset-0 z-50 bg-[#0B1F4D]/75 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="relative w-full max-w-md bg-white border border-blue-100 rounded-3xl p-6 space-y-4 shadow-2xl">
+            <h3 className="text-base font-extrabold text-[#0B1F4D]">Select a song or hymn to recommend</h3>
+            <p className="text-xs text-slate-500">Choose from the Tumutendereze SDA Music catalog:</p>
+
             <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
-              {movies.map(m => (
+              {movies.map((m) => (
                 <button
                   key={m.id}
+                  type="button"
                   onClick={() => {
                     setPickMovieOpen(false);
                     openRecommend(m);
                   }}
-                  className="w-full text-left p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 flex items-center gap-3 transition-colors group"
+                  className="w-full text-left p-2.5 rounded-xl bg-blue-50/50 hover:bg-blue-100/70 border border-blue-100 flex items-center gap-3 transition-colors group"
                 >
                   <img
-                    src={m.posterUrl}
+                    src={m.posterUrl || FALLBACK_ARTWORK}
                     alt={m.title}
-                    className="w-10 h-14 object-cover rounded-lg"
+                    referrerPolicy="no-referrer"
+                    className="w-10 h-10 object-cover rounded-lg shrink-0"
                   />
                   <div className="min-w-0">
-                    <h4 className="text-xs font-bold text-white group-hover:text-red-400 transition-colors truncate">
+                    <h4 className="text-xs font-bold text-[#0B1F4D] group-hover:text-blue-700 transition-colors truncate">
                       {m.title}
                     </h4>
-                    <span className="text-[11px] text-zinc-400">{m.genre} · {m.releaseYear}</span>
+                    <span className="text-[11px] text-slate-500">
+                      {m.genre} · {m.releaseYear}
+                    </span>
                   </div>
                 </button>
               ))}
             </div>
 
             <button
+              type="button"
               onClick={() => setPickMovieOpen(false)}
-              className="w-full py-2 bg-white/5 hover:bg-white/10 text-zinc-300 text-xs font-semibold rounded-xl"
+              className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-[#0B1F4D] text-xs font-bold rounded-xl min-h-[44px]"
             >
               Cancel
             </button>
           </div>
         </div>
       )}
-
     </div>
   );
 };

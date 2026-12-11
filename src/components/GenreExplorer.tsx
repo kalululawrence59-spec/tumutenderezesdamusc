@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
-import { Music, Filter, Star, Sparkles, BookOpen, Mic2 } from 'lucide-react';
+import { Music, Video } from 'lucide-react';
 import { useMovies } from '../context/MovieContext';
 import { GenreType, Movie } from '../types';
 import { MovieCard } from './MovieCard';
 
-export const GenreExplorer: React.FC = () => {
+interface GenreExplorerProps {
+  mediaFilter?: 'all' | 'audio' | 'video';
+}
+
+export const GenreExplorer: React.FC<GenreExplorerProps> = ({ mediaFilter = 'all' }) => {
   const { movies, selectedGenre, setSelectedGenre, searchQuery, setSearchQuery } = useMovies();
   const [sortBy, setSortBy] = useState<'rating' | 'year' | 'title'>('rating');
 
@@ -18,6 +22,19 @@ export const GenreExplorer: React.FC = () => {
     'Sermon Melodies'
   ];
 
+  const isAudioItem = (m: Movie) => {
+    if (m.mediaType === 'audio') return true;
+    const url = (m.audioUrl || m.videoUrl || '').toLowerCase();
+    return /\.(mp3|wav|m4a|aac|flac|ogg|weba)(\?|$)/.test(url);
+  };
+
+  const matchesMediaFilter = (m: Movie) => {
+    if (mediaFilter === 'all') return true;
+    if (mediaFilter === 'audio') return isAudioItem(m);
+    if (mediaFilter === 'video') return !isAudioItem(m);
+    return true;
+  };
+
   const matchesSelectedGenre = (m: Movie) => {
     if (selectedGenre === 'All') return true;
     if (m.genre === selectedGenre || m.category === selectedGenre) return true;
@@ -29,8 +46,11 @@ export const GenreExplorer: React.FC = () => {
     return false;
   };
 
-  const filteredMovies = movies
-    .filter(m => {
+  const mediaPool = movies.filter(matchesMediaFilter);
+  const effectivePool = mediaPool.length > 0 ? mediaPool : movies;
+
+  const filteredMovies = effectivePool
+    .filter((m) => {
       if (!matchesSelectedGenre(m)) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
@@ -54,55 +74,65 @@ export const GenreExplorer: React.FC = () => {
       return a.title.localeCompare(b.title);
     });
 
+  const getPageTitle = () => {
+    if (mediaFilter === 'audio') {
+      return selectedGenre === 'All' ? 'Sacred Music Library' : `${selectedGenre} · Music`;
+    }
+    if (mediaFilter === 'video') {
+      return selectedGenre === 'All' ? 'Latest Worship Videos' : `${selectedGenre} · Videos`;
+    }
+    return selectedGenre === 'All' ? 'All Adventist Songs & Hymns' : selectedGenre;
+  };
+
   const getGenreDescription = (g: GenreType | 'All') => {
     switch (g) {
       case 'Choirs & Choral':
-        return 'Grand church sanctuary choirs, mass youth rallies, majestic cathedral anthems, and classical Adventist choral praise.';
+        return 'Church sanctuary choirs, mass rallies, and classical Adventist choral praise.';
       case 'Acapella & Quartets':
-        return 'Pure vocal four-part harmony, traditional spirituals, male and mixed quartets, and sacred acoustic worship.';
+        return 'Pure four-part vocal harmony, traditional spirituals, and male & mixed quartets.';
       case 'Hymns & Vespers':
-        return 'Beloved Seventh-day Adventist Church Hymnal songs, Nyimbo za Kristo, Friday sunset opening, and Sabbath twilight praise.';
+        return 'Beloved SDA Church Hymnal songs, Nyimbo za Kristo, and Sabbath sunset vespers.';
       case 'Youth & Praise':
-        return 'Inspiring melodies from Adventist Youth (AY) ministries, Pathfinder rallies, camp meeting worship, and university campus fellowships.';
+        return 'Adventist Youth ministries, Pathfinder rallies, and camp meeting worship.';
       case 'Instrumental Worship':
-        return 'Peaceful orchestral arrangements, piano & strings meditation, brass ensembles, and quiet Sabbath morning preludes.';
+        return 'Peaceful piano, orchestral arrangements, and quiet Sabbath morning preludes.';
       case 'Sermon Melodies':
-        return 'Soul-stirring musical invocations, prayer songs, and spirit-filled devotionals paired with sacred scriptures.';
+        return 'Musical invocations, prayer songs, and devotionals paired with scripture.';
       default:
-        return 'Browse our entire sacred catalog of Seventh-day Adventist choral praise, quartets, and hymns.';
+        return mediaFilter === 'video'
+          ? 'Watch full-HD Adventist choir videos, live concerts, and Sabbath worship performances.'
+          : 'Browse our sacred catalog of Seventh-day Adventist choral praise, quartets, and hymns.';
     }
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 min-h-[70vh]">
-      
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 min-h-[70vh]">
       {/* Header */}
-      <div className="space-y-2 border-b border-white/10 pb-6">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400">
-          <Music className="w-4 h-4" />
-          <span>TUMUTENDEREZE SDA MUSIC Sacred Catalog</span>
+      <div className="space-y-1.5 border-b border-blue-100 pb-5">
+        <div className="flex items-center gap-2 text-xs font-bold text-blue-700">
+          {mediaFilter === 'video' ? <Video className="w-4 h-4" /> : <Music className="w-4 h-4" />}
+          <span>Tumutendereze SDA Music</span>
         </div>
-        <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-          {selectedGenre === 'All' ? 'All Adventist Songs & Hymns' : `${selectedGenre}`}
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B1F4D] tracking-tight">
+          {getPageTitle()}
         </h1>
-        <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl leading-relaxed">
+        <p className="text-xs sm:text-sm text-slate-600 max-w-2xl leading-relaxed">
           {getGenreDescription(selectedGenre)}
         </p>
       </div>
 
       {/* Filter and Sort Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        
-        {/* Category Buttons */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 sm:pb-0 scrollbar-none">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
           {categories.map((g) => (
             <button
               key={g}
+              type="button"
               onClick={() => setSelectedGenre(g)}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer min-h-[38px] whitespace-nowrap ${
                 selectedGenre === g
-                  ? 'bg-amber-500 text-black font-bold shadow-lg shadow-amber-950/40'
-                  : 'bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white border border-white/5'
+                  ? 'bg-[#0B1F4D] text-white shadow-sm'
+                  : 'bg-white hover:bg-blue-50 text-[#0B1F4D] border border-blue-100'
               }`}
             >
               {g}
@@ -110,13 +140,12 @@ export const GenreExplorer: React.FC = () => {
           ))}
         </div>
 
-        {/* Sort selector */}
-        <div className="flex items-center gap-2 text-xs">
-          <span className="text-zinc-500 font-medium">Sort by:</span>
+        <div className="flex items-center gap-2 text-xs shrink-0">
+          <span className="text-slate-500 font-medium">Sort by:</span>
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as any)}
-            className="bg-[#0F172A] border border-white/10 text-zinc-200 rounded-xl px-3 py-1.5 focus:outline-none focus:border-amber-500"
+            onChange={(e) => setSortBy(e.target.value as 'rating' | 'year' | 'title')}
+            className="bg-white border border-blue-200 text-[#0B1F4D] font-semibold rounded-xl px-3 py-2 focus:outline-none focus:border-blue-600 min-h-[38px]"
           >
             <option value="rating">Highest Rated</option>
             <option value="year">Newest Added</option>
@@ -125,49 +154,57 @@ export const GenreExplorer: React.FC = () => {
         </div>
       </div>
 
-      {/* Music Grid */}
+      {/* Music / Video Grid (2 columns on small phones) */}
       {filteredMovies.length === 0 ? (
-        <div className="text-center py-20 px-4 bg-white/[0.02] rounded-3xl border border-white/5 space-y-3">
-          <Music className="w-12 h-12 text-zinc-600 mx-auto" />
-          <h3 className="text-base font-bold text-white">
+        <div className="text-center py-16 px-4 bg-white rounded-3xl border border-blue-100 shadow-sm space-y-3">
+          <Music className="w-12 h-12 text-blue-300 mx-auto" />
+          <h3 className="text-base font-bold text-[#0B1F4D]">
             {searchQuery.trim() ? 'No songs found matching your search' : 'No songs found in this category'}
           </h3>
-          <p className="text-xs text-zinc-400 max-w-sm mx-auto">
+          <p className="text-xs text-slate-500 max-w-sm mx-auto">
             {searchQuery.trim()
-              ? `No songs matched "${searchQuery}". Try searching by another song title, artist/choir name, or album.`
-              : 'Be the first to upload an Adventist choir song or hymn in this category!'}
+              ? `No tracks matched "${searchQuery}". Try another title, choir name, or album.`
+              : 'Explore all categories to discover uplifting Adventist choir songs and hymns.'}
           </p>
           <div className="flex items-center justify-center gap-2 pt-1">
             {searchQuery.trim() && (
               <button
+                type="button"
                 onClick={() => setSearchQuery('')}
-                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition"
+                className="px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0B1F4D] font-bold text-xs transition"
               >
                 Clear Search
               </button>
             )}
             <button
+              type="button"
               onClick={() => setSelectedGenre('All')}
-              className="px-4 py-2 rounded-xl bg-amber-500 text-black font-bold text-xs hover:bg-amber-400 transition"
+              className="px-4 py-2 rounded-xl bg-amber-400 text-[#0B1F4D] font-extrabold text-xs hover:bg-amber-300 transition"
             >
               Browse All Categories
             </button>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-5 lg:gap-6">
+        <div
+          className={
+            mediaFilter === 'video'
+              ? 'grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5'
+              : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-5'
+          }
+        >
           {filteredMovies.map((movie) => (
             <MovieCard
               key={movie.id}
               movie={movie}
               layout="grid"
+              variant={mediaFilter === 'video' ? 'video' : mediaFilter === 'audio' ? 'music' : undefined}
               queue={filteredMovies}
-              queueLabel={selectedGenre === 'All' ? 'All Adventist Songs' : selectedGenre}
+              queueLabel={getPageTitle()}
             />
           ))}
         </div>
       )}
-
     </div>
   );
 };

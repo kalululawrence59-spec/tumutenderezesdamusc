@@ -8,6 +8,8 @@ interface MovieSectionProps {
   subtitle?: string;
   movies: Movie[];
   layout?: 'shelf' | 'grid';
+  variant?: 'music' | 'video';
+  viewAllLabel?: string;
   onViewAll?: () => void;
 }
 
@@ -15,7 +17,9 @@ export const MovieSection: React.FC<MovieSectionProps> = ({
   title,
   subtitle,
   movies,
-  layout = 'shelf',
+  layout = 'grid',
+  variant,
+  viewAllLabel = 'See All',
   onViewAll
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -33,44 +37,52 @@ export const MovieSection: React.FC<MovieSectionProps> = ({
 
   if (movies.length === 0) return null;
 
+  const gridClass =
+    variant === 'video'
+      ? 'grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5'
+      : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-5';
+
   return (
-    <section className="py-6 sm:py-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
+    <section className="py-3 sm:py-5">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <div className="flex items-end justify-between mb-4">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-              <span>{title}</span>
-              <span className="text-xs font-normal text-zinc-500">({movies.length})</span>
+        <div className="flex items-end justify-between gap-3 mb-3.5 sm:mb-4">
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#0B1F4D] truncate">
+              {title}
             </h2>
             {subtitle && (
-              <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">{subtitle}</p>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5 line-clamp-1">
+                {subtitle}
+              </p>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {onViewAll && (
               <button
+                type="button"
                 onClick={onViewAll}
-                className="text-xs font-semibold text-amber-400 hover:text-amber-300 transition-colors mr-2"
+                className="text-xs sm:text-sm font-bold text-blue-700 hover:text-[#0B1F4D] transition-colors whitespace-nowrap py-1.5 px-2 rounded-lg hover:bg-blue-50 cursor-pointer"
               >
-                Explore All →
+                {viewAllLabel} →
               </button>
             )}
 
             {layout === 'shelf' && movies.length > 3 && (
               <div className="hidden sm:flex items-center gap-1">
                 <button
+                  type="button"
                   onClick={() => scroll('left')}
-                  className="p-1.5 rounded-full bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white transition-colors border border-white/10"
+                  className="p-1.5 rounded-full bg-white hover:bg-blue-50 text-[#0B1F4D] transition-colors border border-blue-200 shadow-xs"
                   aria-label="Scroll left"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <button
+                  type="button"
                   onClick={() => scroll('right')}
-                  className="p-1.5 rounded-full bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white transition-colors border border-white/10"
+                  className="p-1.5 rounded-full bg-white hover:bg-blue-50 text-[#0B1F4D] transition-colors border border-blue-200 shadow-xs"
                   aria-label="Scroll right"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -84,21 +96,34 @@ export const MovieSection: React.FC<MovieSectionProps> = ({
         {layout === 'shelf' ? (
           <div
             ref={scrollRef}
-            className="flex gap-4 sm:gap-5 overflow-x-auto pb-4 scrollbar-none scroll-smooth -mx-4 px-4 sm:mx-0 sm:px-0"
+            className="flex gap-3 sm:gap-5 overflow-x-auto pb-2 scrollbar-none scroll-smooth -mx-3 px-3 sm:mx-0 sm:px-0"
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
           >
             {movies.map((movie) => (
-              <MovieCard key={movie.id} movie={movie} layout="shelf" queue={movies} queueLabel={title} />
+              <MovieCard
+                key={movie.id}
+                movie={movie}
+                layout="shelf"
+                variant={variant}
+                queue={movies}
+                queueLabel={title}
+              />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-5 lg:gap-6">
+          <div className={gridClass}>
             {movies.map((movie) => (
-              <MovieCard key={movie.id} movie={movie} layout="grid" queue={movies} queueLabel={title} />
+              <MovieCard
+                key={movie.id}
+                movie={movie}
+                layout="grid"
+                variant={variant}
+                queue={movies}
+                queueLabel={title}
+              />
             ))}
           </div>
         )}
-
       </div>
     </section>
   );

@@ -31,6 +31,7 @@ import {
 import { Movie } from '../types';
 import { useMovies } from '../context/MovieContext';
 import { useAds } from '../context/AdsContext';
+import { sdaHymnalCover } from '../assets/mediaAssets';
 import {
   normalizeVideoUrl,
   isUniversalEmbedUrl,
@@ -996,7 +997,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
       onClick={!isMinimized ? (e) => { if (e.target === e.currentTarget) onMinimize(); } : undefined}
       className={
         isMinimized
-          ? 'fixed bottom-3 left-3 right-3 sm:left-auto sm:right-5 sm:w-[440px] lg:w-[480px] z-40 pointer-events-auto animate-in slide-in-from-bottom-4 duration-200'
+          ? 'fixed bottom-[56px] left-0 right-0 md:bottom-4 md:left-auto md:right-5 md:w-[440px] lg:w-[460px] z-40 pointer-events-auto animate-in slide-in-from-bottom-4 duration-200'
           : 'fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-2 sm:p-4 lg:p-6 backdrop-blur-xl animate-in fade-in duration-200'
       }
     >
@@ -1088,7 +1089,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         ref={containerRef}
         className={
           isMinimized
-            ? 'relative w-full bg-[#0E1523]/95 backdrop-blur-xl border border-amber-500/35 rounded-2xl shadow-2xl shadow-black/90 overflow-hidden'
+            ? 'relative w-full bg-[#0B1F4D]/98 backdrop-blur-xl border-t border-blue-800/70 md:border md:rounded-2xl shadow-2xl shadow-[#0B1F4D]/40 overflow-hidden'
             : `relative bg-black overflow-hidden flex flex-col justify-center transition-all ${
                 isTheaterMode
                   ? 'w-full h-full'
@@ -1375,35 +1376,33 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
         {/* FLOATING MINI PLAYER BAR UI (Shown when minimized; song keeps playing seamlessly!) */}
         {isMinimized ? (
           <div className="relative">
-            {/* Live Interactive Top Progress Line */}
-            <div className="w-full h-1 bg-white/10 overflow-hidden">
+            {/* Live Playback Progress Line */}
+            <div className="w-full h-1 bg-blue-900/80 overflow-hidden">
               <div
                 className="h-full bg-amber-400 transition-all duration-200"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
 
-            <div className="px-3 py-2.5 flex items-center gap-2.5">
+            <div className="px-3 py-2 flex items-center gap-2.5">
               {/* Artwork Cover (Tap to Expand) */}
               <button
                 type="button"
                 onClick={onExpand}
-                className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-xl overflow-hidden bg-zinc-900 border border-amber-500/40 shrink-0 group focus:outline-none"
+                className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-xl overflow-hidden bg-blue-950 border border-amber-400/50 shrink-0 group focus:outline-none"
                 title="Expand Music Player"
               >
                 <img
                   src={coverImage}
                   alt={movie.title}
+                  referrerPolicy="no-referrer"
                   className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 ${
-                    isPlaying ? 'brightness-95' : 'opacity-80'
+                    isPlaying ? 'brightness-95' : 'opacity-85'
                   }`}
                   onError={(e) => {
-                    (e.target as HTMLImageElement).src = '/assets/aistudio/file_00000000d7488210811c00094f7b7bf4_9708a707.png';
+                    (e.target as HTMLImageElement).src = sdaHymnalCover;
                   }}
                 />
-                {isPlaying && (
-                  <span className="absolute bottom-1 right-1 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-black animate-pulse" />
-                )}
               </button>
 
               {/* Title, Artist & Progress Info (Tap to Expand) */}
@@ -1416,33 +1415,29 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                 <p className="text-xs sm:text-sm font-bold text-white truncate group-hover:text-amber-300 transition-colors">
                   {movie.title}
                 </p>
-                <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 truncate mt-0.5">
-                  <span className="text-amber-300/90 font-medium truncate">
+                <div className="flex items-center gap-1.5 text-[11px] text-blue-200 truncate mt-0.5">
+                  <span className="text-amber-300 font-medium truncate">
                     {movie.artistOrChoir || movie.genre}
                   </span>
                   {duration > 0 && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span className="font-mono text-[10px] text-zinc-400 shrink-0">
+                      <span className="font-mono text-[10px] text-blue-200 shrink-0 tabular-nums">
                         {formatTime(currentTime)}/{formatTime(duration)}
                       </span>
                     </>
                   )}
-                  {queueLength > 1 && (
-                    <span className="hidden sm:inline text-[10px] text-zinc-500 font-mono shrink-0">
-                      · {queueIndex + 1}/{queueLength}
-                    </span>
-                  )}
                 </div>
               </button>
 
-              {/* Mini Player Transport & Expand/Close Controls */}
-              <div className="flex items-center gap-1 shrink-0">
+              {/* Mini Player Previous / Play-Pause / Next / Expand / Close Controls */}
+              <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={handleQueuePrevious}
-                  className="p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
+                  className="p-2 rounded-lg text-blue-100 hover:text-white hover:bg-white/10 transition-colors min-w-[36px] min-h-[36px] flex items-center justify-center"
                   title="Previous Song"
+                  aria-label="Previous song"
                 >
                   <SkipBack className="w-4 h-4 fill-current" />
                 </button>
@@ -1450,17 +1445,19 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                 <button
                   type="button"
                   onClick={togglePlay}
-                  className="w-9 h-9 rounded-full bg-amber-500 hover:bg-amber-400 text-black flex items-center justify-center shadow-lg transition-transform active:scale-95"
+                  className="w-9 h-9 rounded-full bg-amber-400 hover:bg-amber-300 text-[#0B1F4D] flex items-center justify-center shadow-md transition-transform active:scale-95"
                   title={isPlaying ? 'Pause' : 'Play'}
+                  aria-label={isPlaying ? 'Pause' : 'Play'}
                 >
-                  {isPlaying ? <Pause className="w-4 h-4 fill-black" /> : <Play className="w-4 h-4 fill-black ml-0.5" />}
+                  {isPlaying ? <Pause className="w-4 h-4 fill-[#0B1F4D]" /> : <Play className="w-4 h-4 fill-[#0B1F4D] ml-0.5" />}
                 </button>
 
                 <button
                   type="button"
                   onClick={handleQueueNext}
-                  className="p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
+                  className="p-2 rounded-lg text-blue-100 hover:text-white hover:bg-white/10 transition-colors min-w-[36px] min-h-[36px] flex items-center justify-center"
                   title="Next Song"
+                  aria-label="Next song"
                 >
                   <SkipForward className="w-4 h-4 fill-current" />
                 </button>
@@ -1468,8 +1465,9 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                 <button
                   type="button"
                   onClick={onExpand}
-                  className="p-1.5 rounded-lg text-amber-300 hover:text-amber-200 hover:bg-amber-500/15 transition-colors"
+                  className="hidden sm:flex p-1.5 rounded-lg text-amber-300 hover:text-amber-200 hover:bg-white/10 transition-colors"
                   title="Expand Player"
+                  aria-label="Expand player"
                 >
                   <Maximize2 className="w-4 h-4" />
                 </button>
@@ -1477,8 +1475,9 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="p-1.5 rounded-lg text-zinc-400 hover:text-red-400 hover:bg-white/10 transition-colors"
+                  className="p-1.5 rounded-lg text-blue-200 hover:text-white hover:bg-white/10 transition-colors"
                   title="Stop & Close Player"
+                  aria-label="Close mini player"
                 >
                   <X className="w-4 h-4" />
                 </button>

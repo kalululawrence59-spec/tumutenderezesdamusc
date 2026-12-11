@@ -42,6 +42,7 @@ import {
   Globe,
   Smartphone
 } from 'lucide-react';
+import { sdaChoirHero, sdaHymnalCover } from '../assets/mediaAssets';
 import { 
   collection, 
   getDocs, 
@@ -856,12 +857,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
       formPosterUrl.trim() ||
       formBackdropUrl.trim() ||
       websiteBackgroundUrl ||
-      '/src/assets/images/sda_choir_cover1_1794059604061.jpg';
+      sdaHymnalCover;
     const fallbackBackdrop =
       formBackdropUrl.trim() ||
       formPosterUrl.trim() ||
       websiteBackgroundUrl ||
-      '/src/assets/images/sda_choir_hero_1794059604165.jpg';
+      sdaChoirHero;
 
     setIsUploading(true);
     try {
@@ -1068,8 +1069,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
         if (!fallbackPoster) fallbackPoster = ytThumb;
         if (!fallbackBackdrop) fallbackBackdrop = ytMax || ytThumb;
       }
-      if (!fallbackPoster) fallbackPoster = '/src/assets/images/sda_choir_cover1_1794059604061.jpg';
-      if (!fallbackBackdrop) fallbackBackdrop = fallbackPoster || '/src/assets/images/sda_choir_hero_1794059604165.jpg';
+      if (!fallbackPoster) fallbackPoster = sdaHymnalCover;
+      if (!fallbackBackdrop) fallbackBackdrop = fallbackPoster || sdaChoirHero;
 
       const moviePayload: Omit<Movie, 'id' | 'createdAt'> = {
         title: trackTitle,
@@ -1240,8 +1241,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
       setFormDuration(5);
       setFormRating(9.8);
       setFormMaturity('All Ages');
-      setFormPosterUrl('/src/assets/images/sda_choir_cover1_1794059604061.jpg');
-      setFormBackdropUrl('/src/assets/images/sda_choir_hero_1794059604165.jpg');
+      setFormPosterUrl(sdaHymnalCover);
+      setFormBackdropUrl(sdaChoirHero);
       setFormVideoUrl('https://archive.org/download/Tears-of-Steel/tears_of_steel_720p.mp4');
       setFormLyrics('Kwetu pazuri sana mbinguni,\nHakuna machozi wala dhiki,\nYesu atatupokea kwa upendo,\nTutaimba nyimbo za sifa milele.\n\nYesu anakuja upesi,\nTujiandae kumkabili,\nTuwe na taji za dhahabu,\nMjini mwake Mungu.');
       setFormCast('Ambassadors of Christ Choir');
@@ -1259,8 +1260,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
       setFormDuration(4);
       setFormRating(9.9);
       setFormMaturity('All Ages');
-      setFormPosterUrl('/src/assets/images/golden_hymnal_icon_1794059604186.jpg');
-      setFormBackdropUrl('/src/assets/images/sda_choir_hero_1794059604165.jpg');
+      setFormPosterUrl(sdaHymnalCover);
+      setFormBackdropUrl(sdaChoirHero);
       setFormVideoUrl('https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4');
       setFormLyrics('Great is Thy faithfulness, O God my Father;\nThere is no shadow of turning with Thee;\nThou changest not, Thy compassions, they fail not;\nAs Thou hast been, Thou forever wilt be.\n\nRefrain:\nGreat is Thy faithfulness! Great is Thy faithfulness!\nMorning by morning new mercies I see;\nAll I have needed Thy hand hath provided;\nGreat is Thy faithfulness, Lord, unto me!\n\nSummer and winter and springtime and harvest,\nSun, moon, and stars in their courses above\nJoin with all nature in manifold witness\nTo Thy great faithfulness, mercy, and love.');
       setFormCast('The King\'s Heralds Quartet');
@@ -1278,8 +1279,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
       setFormDuration(6);
       setFormRating(9.7);
       setFormMaturity('All Ages');
-      setFormPosterUrl('/src/assets/images/sda_choir_cover1_1794059604061.jpg');
-      setFormBackdropUrl('/src/assets/images/sda_choir_hero_1794059604165.jpg');
+      setFormPosterUrl(sdaHymnalCover);
+      setFormBackdropUrl(sdaChoirHero);
       setFormVideoUrl('https://archive.org/download/ElephantsDream/ed_1024.mp4');
       setFormLyrics('Tukutendereza Yesu, Omwana gw\'Endiga;\nOmusaayi gwo gunnaazizza, Nkwebaza gwe Mukama.\n\nOmusaayi gwo gwa muwendo, Gunnaazizza ddala;\nNdi mulokole leero, Nsiima Yesu mukama wange.');
       setFormCast('Uganda Adventist Union Youth Choir');

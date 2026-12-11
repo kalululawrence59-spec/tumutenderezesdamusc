@@ -254,44 +254,36 @@ export const SabbathAlertSection: React.FC = () => {
   return (
     <section
       aria-label="Sabbath Alert"
-      className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-2"
+      className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2"
     >
       <div
-        className={`relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0C1220] via-[#10182B] to-[#0A101D] border ${phaseContent.accentBorder} shadow-2xl shadow-black/70 p-5 sm:p-7`}
+        className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#0B1F4D] via-[#132E6B] to-[#0B1F4D] border border-blue-200/30 shadow-md p-5 sm:p-7 text-white"
       >
-        {/* Subtle SDA sanctuary ambient light */}
-        <div
-          className={`absolute -top-14 -right-14 w-56 h-56 rounded-full ${phaseContent.accentGlow} blur-3xl pointer-events-none`}
-        />
-        <div className="absolute -bottom-16 -left-12 w-48 h-48 rounded-full bg-amber-500/5 blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-          {/* Left Column: Sabbath Message, Reminder / Greeting / Thanksgiving & Uganda Time */}
-          <div className="lg:col-span-7 space-y-4">
-            {/* Top metadata & location controls */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
+          {/* Left Column */}
+          <div className="lg:col-span-7 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400 shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-400 text-[#0B1F4D] flex items-center justify-center shrink-0">
                   {phase === 'during-sabbath' ? (
-                    <Sun className="w-4 h-4 text-emerald-300" />
+                    <Sun className="w-4 h-4" />
                   ) : phase === 'after-sabbath' ? (
-                    <Heart className="w-4 h-4 text-indigo-300" />
+                    <Heart className="w-4 h-4" />
                   ) : (
-                    <Sunset className="w-4 h-4 text-amber-400" />
+                    <Sunset className="w-4 h-4" />
                   )}
                 </div>
                 <div>
-                  <p className={`text-xs font-bold tracking-wide uppercase ${phaseContent.kickerColor}`}>
+                  <p className="text-xs font-bold text-amber-300">
                     {phaseContent.kicker}
                   </p>
-                  <p className="text-xs text-zinc-400 flex items-center gap-1.5 font-mono tabular-nums">
-                    <Clock className="w-3 h-3 text-zinc-500 shrink-0" />
+                  <p className="text-xs text-blue-200 flex items-center gap-1.5 font-mono tabular-nums">
+                    <Clock className="w-3 h-3 text-blue-300 shrink-0" />
                     <span>Uganda Time: {formatKampalaClock(nowDate)} EAT</span>
                   </p>
                 </div>
               </div>
 
-              {/* Uganda City Selector for real location-based sunset */}
               <div className="flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
                 <label htmlFor="sabbath-uganda-city" className="sr-only">
@@ -301,7 +293,7 @@ export const SabbathAlertSection: React.FC = () => {
                   id="sabbath-uganda-city"
                   value={selectedCity.id}
                   onChange={(e) => handleCityChange(e.target.value)}
-                  className="bg-[#080D17] border border-white/15 hover:border-amber-500/40 focus:border-amber-400 focus:outline-none rounded-xl px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+                  className="bg-[#08163A] border border-blue-700 hover:border-amber-400 focus:border-amber-400 focus:outline-none rounded-xl px-2.5 py-1.5 text-xs font-medium text-white transition-colors cursor-pointer"
                 >
                   {UGANDA_CITIES.map((city) => (
                     <option key={city.id} value={city.id}>
@@ -312,35 +304,30 @@ export const SabbathAlertSection: React.FC = () => {
               </div>
             </div>
 
-            {/* Primary Sabbath Message / Greeting */}
-            <div className="space-y-2">
-              <h2
-                className={`text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-balance leading-tight ${phaseContent.headlineColor}`}
-              >
+            <div className="space-y-1.5">
+              <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-balance leading-tight text-white">
                 {phaseContent.headline}
               </h2>
 
-              <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-2xl">
+              <p className="text-xs sm:text-sm text-blue-100 leading-relaxed max-w-2xl">
                 {phaseContent.description}
               </p>
 
-              {/* Special SDA Sabbath Blessing & Scripture */}
-              <div className="pt-1 space-y-1.5">
+              <div className="pt-1 space-y-1">
                 {phase !== 'during-sabbath' && (
                   <p className="text-xs sm:text-sm font-semibold text-amber-300">
                     {phaseContent.blessingLine}
                   </p>
                 )}
-                <p className="text-xs text-zinc-400 italic flex items-start gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5 text-amber-400/80 shrink-0 mt-0.5" />
+                <p className="text-xs text-blue-200 italic flex items-start gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                   <span>{phaseContent.scripture}</span>
                 </p>
               </div>
             </div>
 
-            {/* Graceful Unavailable / Solar Ephemeris Notice */}
             {(isUnavailable || isUsingEphemerisFallback) && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.04] border border-amber-500/25 px-3.5 py-2.5 text-xs text-zinc-300">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs text-blue-100">
                 <span className="flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
                   <span>
@@ -348,14 +335,14 @@ export const SabbathAlertSection: React.FC = () => {
                       ? fridaySunset?.errorMessage ||
                         'Sunset data is currently unavailable. Please retry in a moment.'
                       : fridaySunset?.errorMessage ||
-                        `Live sunset feed unavailable; showing astronomical solar calculation for ${selectedCity.name}, Uganda.`}
+                        `Showing solar calculation for ${selectedCity.name}, Uganda.`}
                   </span>
                 </span>
                 <button
                   type="button"
                   onClick={handleRetry}
                   disabled={isLoadingSunset}
-                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                  className="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0B1F4D] font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
                 >
                   <RefreshCw className={`w-3 h-3 ${isLoadingSunset ? 'animate-spin' : ''}`} />
                   <span>Retry</span>
@@ -364,11 +351,11 @@ export const SabbathAlertSection: React.FC = () => {
             )}
           </div>
 
-          {/* Right Column: Live Countdown & Uganda Sunset Schedule */}
-          <div className="lg:col-span-5 space-y-3.5">
-            <div className="rounded-2xl bg-[#080C16]/85 border border-white/10 p-4 sm:p-5 space-y-4">
+          {/* Right Column: Live Countdown */}
+          <div className="lg:col-span-5">
+            <div className="rounded-2xl bg-[#08163A]/90 border border-blue-800/60 p-4 sm:p-5 space-y-3.5">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-zinc-300">
+                <p className="text-xs font-semibold text-blue-100">
                   {phaseContent.countdownTitle}
                 </p>
                 {isLoadingSunset && (
@@ -379,16 +366,15 @@ export const SabbathAlertSection: React.FC = () => {
                 )}
               </div>
 
-              {/* Countdown Timer Grid */}
               {isLoadingSunset && !countdown ? (
                 <div className="grid grid-cols-4 gap-2">
                   {['Days', 'Hours', 'Min', 'Sec'].map((label) => (
                     <div
                       key={label}
-                      className="rounded-xl bg-white/[0.04] border border-white/10 py-3 px-2 text-center animate-pulse"
+                      className="rounded-xl bg-white/10 py-3 px-2 text-center animate-pulse"
                     >
-                      <div className="h-7 bg-white/10 rounded w-10 mx-auto mb-1" />
-                      <div className="text-[10px] text-zinc-500 uppercase tracking-wider">{label}</div>
+                      <div className="h-7 bg-white/15 rounded w-10 mx-auto mb-1" />
+                      <div className="text-[10px] text-blue-200 uppercase">{label}</div>
                     </div>
                   ))}
                 </div>
@@ -402,26 +388,26 @@ export const SabbathAlertSection: React.FC = () => {
                   ].map((unit) => (
                     <div
                       key={unit.label}
-                      className={`rounded-xl border py-2.5 sm:py-3 px-1.5 text-center ${phaseContent.tileStyle}`}
+                      className="rounded-xl bg-white/10 border border-white/15 py-2.5 sm:py-3 px-1.5 text-center"
                     >
-                      <span className="block text-xl sm:text-2xl font-black font-mono tabular-nums text-white leading-none">
+                      <span className="block text-xl sm:text-2xl font-extrabold font-mono tabular-nums text-amber-400 leading-none">
                         {unit.value}
                       </span>
-                      <span className="block text-[10px] sm:text-[11px] text-zinc-400 font-medium mt-1.5">
+                      <span className="block text-[10px] sm:text-[11px] text-blue-100 font-medium mt-1.5">
                         {unit.label}
                       </span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="rounded-xl bg-white/[0.03] border border-white/10 p-4 text-center space-y-2">
-                  <p className="text-xs text-zinc-300">
+                <div className="rounded-xl bg-white/5 border border-white/10 p-4 text-center space-y-2">
+                  <p className="text-xs text-blue-100">
                     Countdown is paused while sunset timing data is unavailable.
                   </p>
                   <button
                     type="button"
                     onClick={handleRetry}
-                    className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                    className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0B1F4D] text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Refresh Sunset Time</span>
@@ -429,13 +415,12 @@ export const SabbathAlertSection: React.FC = () => {
                 </div>
               )}
 
-              {/* Friday & Saturday Uganda Sunset Schedule */}
               <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-white/10 text-xs">
                 <div className="space-y-0.5">
-                  <span className="text-[11px] text-zinc-400 flex items-center gap-1">
+                  <span className="text-[11px] text-blue-200 flex items-center gap-1">
                     <Calendar className="w-3 h-3 text-amber-400" />
                     <span>
-                      {phase === 'after-sabbath' ? 'Next Friday Sunset' : 'Friday Sunset (Begins)'}
+                      {phase === 'after-sabbath' ? 'Next Friday Sunset' : 'Friday Sunset'}
                     </span>
                   </span>
                   <p className="font-mono tabular-nums font-bold text-amber-300">
@@ -445,34 +430,21 @@ export const SabbathAlertSection: React.FC = () => {
                         : 'Unavailable'
                       : fridaySunsetDisplay}
                   </p>
-                  <p className="text-[11px] text-zinc-500">{fridayDateDisplay}</p>
+                  <p className="text-[11px] text-blue-300">{fridayDateDisplay}</p>
                 </div>
 
                 <div className="space-y-0.5">
-                  <span className="text-[11px] text-zinc-400 flex items-center gap-1">
-                    <Sunset className="w-3 h-3 text-emerald-400" />
-                    <span>Saturday Sunset (Ends)</span>
+                  <span className="text-[11px] text-blue-200 flex items-center gap-1">
+                    <Sunset className="w-3 h-3 text-amber-400" />
+                    <span>Saturday Sunset</span>
                   </span>
-                  <p className="font-mono tabular-nums font-bold text-emerald-300">
+                  <p className="font-mono tabular-nums font-bold text-white">
                     {saturdaySunsetDisplay}
                   </p>
-                  <p className="text-[11px] text-zinc-500">
+                  <p className="text-[11px] text-blue-300">
                     {formatKampalaShortDate(weekendDates.currentWeekendSaturdayDate)}
                   </p>
                 </div>
-              </div>
-
-              <div className="flex items-center justify-between text-[11px] text-zinc-500 pt-1">
-                <span>
-                  {selectedCity.name} · {selectedCity.region} (Africa/Kampala)
-                </span>
-                <span>
-                  {fridaySunset?.source === 'live-api' || fridaySunset?.source === 'cached'
-                    ? 'Location Solar Feed'
-                    : fridaySunset?.source === 'solar-ephemeris'
-                      ? 'Astronomical Ephemeris'
-                      : 'Source Unavailable'}
-                </span>
               </div>
             </div>
           </div>

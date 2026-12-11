@@ -272,126 +272,114 @@ export const DailyBibleVerseWidget: React.FC = () => {
   }[activeVerse.category] || 'bg-amber-500/15 text-amber-300 border-amber-500/30';
 
   return (
-    <div 
-      className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-2"
+    <section
+      aria-label="Daily Adventist Scripture"
+      className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-2 pb-2"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0C1220] via-[#11192E] to-[#0C1220] border border-amber-500/30 shadow-2xl shadow-black/80 p-5 sm:p-7 backdrop-blur-md group">
-        
-        {/* Subtle decorative glow & pattern */}
-        <div className="absolute top-0 right-0 -mt-10 -mr-10 w-48 h-48 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -mb-10 -ml-10 w-48 h-48 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
-
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-white border border-blue-100 shadow-sm p-4 sm:p-6 group">
         {/* Progress Bar (auto-cycle indicator) */}
-        <div className="absolute top-0 inset-x-0 h-1 bg-white/5">
-          <div 
-            className="h-full bg-gradient-to-r from-amber-500 via-amber-400 to-amber-300 transition-all duration-100 ease-linear"
+        <div className="absolute top-0 inset-x-0 h-1 bg-blue-50">
+          <div
+            className="h-full bg-gradient-to-r from-[#0B1F4D] via-blue-700 to-amber-400 transition-all duration-100 ease-linear"
             style={{ width: `${progress}%` }}
           />
         </div>
 
-        {/* Top Header Row: Category, Daily Badge & Navigation Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        {/* Top Header Row */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5 pt-1">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shadow-inner">
+            <div className="w-8 h-8 rounded-xl bg-[#0B1F4D] flex items-center justify-center text-amber-400 shrink-0">
               <BookOpen className="w-4 h-4" />
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                <Sparkles className="w-3 h-3 text-amber-400" />
+            <div>
+              <span className="text-xs font-extrabold text-[#0B1F4D] block">
                 Daily Adventist Scripture
               </span>
-              <span className="hidden sm:inline text-zinc-600">·</span>
-              <span className={`text-[10px] sm:text-xs font-semibold px-2.5 py-0.5 rounded-full border ${categoryColorClass}`}>
+              <span className="text-[11px] font-medium text-blue-700">
                 {activeVerse.category}
               </span>
             </div>
           </div>
 
           {/* Quick Action Controls */}
-          <div className="flex items-center gap-1.5 text-zinc-300">
-            {/* Auto-cycle toggle button */}
+          <div className="flex items-center gap-1 text-[#0B1F4D]">
             <button
               type="button"
               onClick={() => setIsAutoCycling(!isAutoCycling)}
               className={`p-1.5 rounded-lg border transition ${
-                isAutoCycling 
-                  ? 'bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20' 
-                  : 'bg-white/5 border-white/10 text-zinc-400 hover:text-white'
+                isAutoCycling
+                  ? 'bg-amber-50 border-amber-300 text-[#0B1F4D]'
+                  : 'bg-blue-50/70 border-blue-100 text-slate-500 hover:text-[#0B1F4D]'
               }`}
               title={isAutoCycling ? 'Pause automatic verse cycling' : 'Resume automatic verse cycling'}
             >
               {isAutoCycling ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             </button>
 
-            {/* Shuffle button */}
             <button
               type="button"
               onClick={handleShuffle}
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-zinc-300 hover:text-amber-300 transition"
+              className="p-1.5 rounded-lg bg-blue-50/70 hover:bg-blue-100 border border-blue-100 text-[#0B1F4D] transition"
               title="Random scripture verse"
             >
               <Shuffle className="w-3.5 h-3.5" />
             </button>
 
-            {/* Prev button */}
             <button
               type="button"
               onClick={handlePrev}
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-zinc-300 hover:text-white transition"
+              className="p-1.5 rounded-lg bg-blue-50/70 hover:bg-blue-100 border border-blue-100 text-[#0B1F4D] transition"
               title="Previous verse"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
 
-            {/* Next button */}
             <button
               type="button"
               onClick={handleNext}
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-zinc-300 hover:text-white transition"
+              className="p-1.5 rounded-lg bg-blue-50/70 hover:bg-blue-100 border border-blue-100 text-[#0B1F4D] transition"
               title="Next verse"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
 
-            {/* Counter Badge */}
-            <span className="text-[11px] font-mono text-zinc-400 px-2 py-0.5 rounded bg-black/40 border border-white/10 ml-1">
-              {currentIndex + 1} / {INSPIRATIONAL_BIBLE_VERSES.length}
+            <span className="text-[11px] font-mono tabular-nums text-slate-500 px-2 py-0.5 ml-1">
+              {currentIndex + 1}/{INSPIRATIONAL_BIBLE_VERSES.length}
             </span>
           </div>
         </div>
 
-        {/* Verse Content & Quotation */}
-        <div 
+        {/* Verse Content */}
+        <div
           className={`relative transition-opacity duration-200 ${
-            isFading ? 'opacity-0 scale-[0.99]' : 'opacity-100 scale-100'
+            isFading ? 'opacity-0' : 'opacity-100'
           }`}
         >
-          <div className="flex gap-3 sm:gap-4 items-start">
-            <Quote className="w-6 h-6 sm:w-8 sm:h-8 text-amber-500/30 shrink-0 mt-1" />
-            <div className="space-y-2 flex-1">
-              <p className="text-sm sm:text-base md:text-lg font-serif italic text-white leading-relaxed sm:leading-loose tracking-wide">
-                "{activeVerse.text}"
+          <div className="flex gap-3 items-start">
+            <Quote className="w-5 h-5 sm:w-6 sm:h-6 text-amber-400 shrink-0 mt-1" />
+            <div className="space-y-1.5 flex-1">
+              <p className="text-sm sm:text-base font-medium text-[#0B1F4D] leading-relaxed">
+                &ldquo;{activeVerse.text}&rdquo;
               </p>
 
               {activeVerse.reflection && (
-                <p className="text-xs sm:text-sm text-zinc-400 italic">
-                  <span className="text-amber-400/90 font-medium not-italic mr-1.5">Devotional Reflection:</span>
+                <p className="text-xs text-slate-600">
+                  <span className="text-blue-700 font-semibold mr-1">Reflection:</span>
                   {activeVerse.reflection}
                 </p>
               )}
             </div>
           </div>
 
-          {/* Bottom Row: Scripture Reference & Action Buttons */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 sm:pt-5 border-t border-white/10 mt-3 sm:mt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3.5 border-t border-blue-50 mt-3.5">
             <div className="flex items-center gap-2">
-              <span className="text-sm sm:text-base font-bold text-amber-400 font-sans tracking-tight">
+              <span className="text-xs sm:text-sm font-extrabold text-[#0B1F4D]">
                 {activeVerse.reference}
               </span>
-              <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-white/10 text-zinc-300">
-                {activeVerse.version}
+              <span className="text-[11px] font-mono text-slate-500">
+                · {activeVerse.version}
               </span>
             </div>
 
@@ -399,13 +387,12 @@ export const DailyBibleVerseWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={handleCopy}
-                className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-amber-500/20 text-zinc-200 hover:text-amber-300 border border-white/10 hover:border-amber-500/40 text-xs font-semibold inline-flex items-center gap-1.5 transition-all shadow-sm active:scale-95"
-                title="Copy verse to share on WhatsApp or SMS"
+                className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0B1F4D] border border-blue-100 text-xs font-bold inline-flex items-center gap-1.5 transition-all"
               >
                 {isCopied ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-emerald-400 font-bold">Copied to Clipboard!</span>
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="text-emerald-700">Copied</span>
                   </>
                 ) : (
                   <>
@@ -418,17 +405,15 @@ export const DailyBibleVerseWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={handleShare}
-                className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-black border border-amber-500/30 text-xs font-semibold inline-flex items-center gap-1.5 transition-all shadow-sm active:scale-95"
-                title="Share this verse"
+                className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0B1F4D] text-xs font-extrabold inline-flex items-center gap-1.5 transition-all"
               >
                 <Share2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Share</span>
+                <span>Share</span>
               </button>
             </div>
           </div>
         </div>
-
       </div>
-    </div>
+    </section>
   );
 };

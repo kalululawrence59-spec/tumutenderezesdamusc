@@ -7,6 +7,7 @@ import {
   executeFirestoreWrite
 } from '../firebase/config';
 import { AdsConfig } from '../types';
+import { sdaChoirHero } from '../assets/mediaAssets';
 
 export const DEFAULT_ADS_CONFIG: AdsConfig = {
   enabled: true,
@@ -26,7 +27,7 @@ export const DEFAULT_ADS_CONFIG: AdsConfig = {
   bannerAdsEnabled: true,
   bannerAdTitle: 'Support Local SDA Choirs & Quartets',
   bannerAdSubtitle: 'Promote your choir album, Sabbath concert, or ministry via MTN MoMo / Airtel Money',
-  bannerAdImageUrl: '/src/assets/images/sda_choir_hero_1794059604165.jpg',
+  bannerAdImageUrl: sdaChoirHero,
   bannerAdLinkUrl: 'https://google.com',
   bannerAdBadge: 'MINISTRY SPONSOR',
   bannerAdSlot: '',

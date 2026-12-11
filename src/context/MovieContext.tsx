@@ -25,6 +25,7 @@ import { Movie, WatchlistItem, Recommendation, GenreType, WatchHistoryItem, Reco
 import { INITIAL_MOVIES } from '../data/seedMovies';
 import { useAuth } from './AuthContext';
 import { computePersonalizedRecommendations, RecommendationResults } from '../services/recommendationEngine';
+import { sdaHymnalCover } from '../assets/mediaAssets';
 import {
   normalizeVideoUrl,
   normalizeMediaImageUrl,
@@ -267,7 +268,7 @@ function normalizeCatalogMovie(raw: Movie, docId: string): Movie | null {
   const normalizedPoster =
     normalizeMediaImageUrl(raw.posterUrl) ||
     (raw.coverStoragePath?.startsWith('cloud://media_blobs/') ? normalizeMediaImageUrl(raw.coverStoragePath) : '') ||
-    '/src/assets/images/sda_choir_cover1_1794059604061.jpg';
+    sdaHymnalCover;
   const normalizedBackdrop = normalizeMediaImageUrl(raw.backdropUrl) || normalizedPoster;
   const inferredMediaType =
     raw.mediaType ||
@@ -959,7 +960,7 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
       throw new Error('Forbidden: Only administrators can upload videos.');
     }
     const id = `movie-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
-    const cleanPoster = normalizeMediaImageUrl(movieData.posterUrl) || '/src/assets/images/sda_choir_cover1_1794059604061.jpg';
+    const cleanPoster = normalizeMediaImageUrl(movieData.posterUrl) || sdaHymnalCover;
     const cleanBackdrop = normalizeMediaImageUrl(movieData.backdropUrl) || cleanPoster;
     const fullMovie: Movie = {
       ...movieData,

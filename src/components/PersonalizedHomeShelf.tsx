@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Sparkles, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 import { useMovies } from '../context/MovieContext';
 import { RecommendedMovieCard } from './RecommendedMovieCard';
 
@@ -8,7 +8,7 @@ interface PersonalizedHomeShelfProps {
 }
 
 export const PersonalizedHomeShelf: React.FC<PersonalizedHomeShelfProps> = ({ onExploreForYou }) => {
-  const { recommendationResults, watchHistory, watchlist } = useMovies();
+  const { recommendationResults } = useMovies();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const { topPicks, tasteProfile } = recommendationResults;
@@ -26,50 +26,45 @@ export const PersonalizedHomeShelf: React.FC<PersonalizedHomeShelfProps> = ({ on
     }
   };
 
-  const topGenre = tasteProfile.topGenres[0]?.genre || 'Action';
+  const topGenre = tasteProfile.topGenres[0]?.genre || 'Choirs & Choral';
 
   return (
-    <section className="py-6 sm:py-8 bg-gradient-to-b from-red-950/20 via-transparent to-transparent border-y border-white/5">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
+    <section className="py-4 sm:py-6">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <div className="flex items-end justify-between mb-4">
-          <div>
-            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-400 mb-0.5">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Personalized Recommendation Engine</span>
-            </div>
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-              <span>Top Picks For You</span>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                {topGenre} Affinity
-              </span>
+        <div className="flex items-end justify-between gap-3 mb-3.5 sm:mb-4">
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#0B1F4D] truncate">
+              Recommended For You
             </h2>
-            <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
-              Curated by analyzing your watch history and personalized watchlist
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5 truncate">
+              Tailored from your listening · {topGenre}
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
+              type="button"
               onClick={onExploreForYou}
-              className="text-xs font-bold text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-1 mr-2"
+              className="text-xs sm:text-sm font-bold text-blue-700 hover:text-[#0B1F4D] transition-colors flex items-center gap-1 whitespace-nowrap py-1.5 px-2 rounded-lg hover:bg-blue-50"
             >
-              <span>Full Taste Profile</span>
+              <span>See All</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
 
             <div className="hidden sm:flex items-center gap-1">
               <button
+                type="button"
                 onClick={() => scroll('left')}
-                className="p-1.5 rounded-full bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white transition-colors border border-white/10"
+                className="p-1.5 rounded-full bg-white hover:bg-blue-50 text-[#0B1F4D] transition-colors border border-blue-200 shadow-xs"
                 aria-label="Scroll left"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
+                type="button"
                 onClick={() => scroll('right')}
-                className="p-1.5 rounded-full bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white transition-colors border border-white/10"
+                className="p-1.5 rounded-full bg-white hover:bg-blue-50 text-[#0B1F4D] transition-colors border border-blue-200 shadow-xs"
                 aria-label="Scroll right"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -81,14 +76,13 @@ export const PersonalizedHomeShelf: React.FC<PersonalizedHomeShelfProps> = ({ on
         {/* Horizontal Shelf */}
         <div
           ref={scrollRef}
-          className="flex gap-4 sm:gap-5 overflow-x-auto pb-4 scrollbar-none scroll-smooth -mx-4 px-4 sm:mx-0 sm:px-0"
+          className="flex gap-3 sm:gap-5 overflow-x-auto pb-2 scrollbar-none scroll-smooth -mx-3 px-3 sm:mx-0 sm:px-0"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {topPicks.map((item) => (
             <RecommendedMovieCard key={item.movie.id} item={item} layout="shelf" />
           ))}
         </div>
-
       </div>
     </section>
   );
