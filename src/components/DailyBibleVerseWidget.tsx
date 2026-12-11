@@ -278,11 +278,11 @@ export const DailyBibleVerseWidget: React.FC = () => {
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-white border border-blue-100 shadow-sm p-4 sm:p-6 group">
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-[#0B1221] border border-white/[0.09] shadow-xl shadow-black/40 p-4 sm:p-6 group">
         {/* Progress Bar (auto-cycle indicator) */}
-        <div className="absolute top-0 inset-x-0 h-1 bg-blue-50">
+        <div className="absolute top-0 inset-x-0 h-1 bg-white/[0.06]">
           <div
-            className="h-full bg-gradient-to-r from-[#0B1F4D] via-blue-700 to-amber-400 transition-all duration-100 ease-linear"
+            className="h-full bg-gradient-to-r from-blue-600 via-blue-400 to-amber-400 transition-all duration-100 ease-linear"
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -290,28 +290,28 @@ export const DailyBibleVerseWidget: React.FC = () => {
         {/* Top Header Row */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5 pt-1">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#0B1F4D] flex items-center justify-center text-amber-400 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-blue-600/20 border border-blue-500/25 flex items-center justify-center text-amber-400 shrink-0">
               <BookOpen className="w-4 h-4" />
             </div>
             <div>
-              <span className="text-xs font-extrabold text-[#0B1F4D] block">
+              <span className="text-xs font-extrabold text-white block">
                 Daily Adventist Scripture
               </span>
-              <span className="text-[11px] font-medium text-blue-700">
+              <span className="text-[11px] font-medium text-blue-400">
                 {activeVerse.category}
               </span>
             </div>
           </div>
 
           {/* Quick Action Controls */}
-          <div className="flex items-center gap-1 text-[#0B1F4D]">
+          <div className="flex items-center gap-1 text-slate-200">
             <button
               type="button"
               onClick={() => setIsAutoCycling(!isAutoCycling)}
               className={`p-1.5 rounded-lg border transition ${
                 isAutoCycling
-                  ? 'bg-amber-50 border-amber-300 text-[#0B1F4D]'
-                  : 'bg-blue-50/70 border-blue-100 text-slate-500 hover:text-[#0B1F4D]'
+                  ? 'bg-amber-400/15 border-amber-400/35 text-amber-300'
+                  : 'bg-[#070B14] border-white/10 text-slate-400 hover:text-white'
               }`}
               title={isAutoCycling ? 'Pause automatic verse cycling' : 'Resume automatic verse cycling'}
             >
@@ -321,7 +321,7 @@ export const DailyBibleVerseWidget: React.FC = () => {
             <button
               type="button"
               onClick={handleShuffle}
-              className="p-1.5 rounded-lg bg-blue-50/70 hover:bg-blue-100 border border-blue-100 text-[#0B1F4D] transition"
+              className="p-1.5 rounded-lg bg-[#070B14] hover:bg-white/[0.08] border border-white/10 text-slate-300 hover:text-white transition"
               title="Random scripture verse"
             >
               <Shuffle className="w-3.5 h-3.5" />
@@ -330,7 +330,7 @@ export const DailyBibleVerseWidget: React.FC = () => {
             <button
               type="button"
               onClick={handlePrev}
-              className="p-1.5 rounded-lg bg-blue-50/70 hover:bg-blue-100 border border-blue-100 text-[#0B1F4D] transition"
+              className="p-1.5 rounded-lg bg-[#070B14] hover:bg-white/[0.08] border border-white/10 text-slate-300 hover:text-white transition"
               title="Previous verse"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
@@ -339,13 +339,13 @@ export const DailyBibleVerseWidget: React.FC = () => {
             <button
               type="button"
               onClick={handleNext}
-              className="p-1.5 rounded-lg bg-blue-50/70 hover:bg-blue-100 border border-blue-100 text-[#0B1F4D] transition"
+              className="p-1.5 rounded-lg bg-[#070B14] hover:bg-white/[0.08] border border-white/10 text-slate-300 hover:text-white transition"
               title="Next verse"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
 
-            <span className="text-[11px] font-mono tabular-nums text-slate-500 px-2 py-0.5 ml-1">
+            <span className="text-[11px] font-mono tabular-nums text-slate-400 px-2 py-0.5 ml-1">
               {currentIndex + 1}/{INSPIRATIONAL_BIBLE_VERSES.length}
             </span>
           </div>
@@ -360,25 +360,25 @@ export const DailyBibleVerseWidget: React.FC = () => {
           <div className="flex gap-3 items-start">
             <Quote className="w-5 h-5 sm:w-6 sm:h-6 text-amber-400 shrink-0 mt-1" />
             <div className="space-y-1.5 flex-1">
-              <p className="text-sm sm:text-base font-medium text-[#0B1F4D] leading-relaxed">
+              <p className="text-sm sm:text-base font-medium text-slate-100 leading-relaxed">
                 &ldquo;{activeVerse.text}&rdquo;
               </p>
 
               {activeVerse.reflection && (
-                <p className="text-xs text-slate-600">
-                  <span className="text-blue-700 font-semibold mr-1">Reflection:</span>
+                <p className="text-xs text-slate-400">
+                  <span className="text-blue-400 font-semibold mr-1">Reflection:</span>
                   {activeVerse.reflection}
                 </p>
               )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3.5 border-t border-blue-50 mt-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3.5 border-t border-white/[0.07] mt-3.5">
             <div className="flex items-center gap-2">
-              <span className="text-xs sm:text-sm font-extrabold text-[#0B1F4D]">
+              <span className="text-xs sm:text-sm font-extrabold text-amber-400">
                 {activeVerse.reference}
               </span>
-              <span className="text-[11px] font-mono text-slate-500">
+              <span className="text-[11px] font-mono text-slate-400">
                 · {activeVerse.version}
               </span>
             </div>
@@ -387,12 +387,12 @@ export const DailyBibleVerseWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={handleCopy}
-                className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0B1F4D] border border-blue-100 text-xs font-bold inline-flex items-center gap-1.5 transition-all"
+                className="px-3 py-1.5 rounded-xl bg-[#070B14] hover:bg-white/[0.08] text-slate-200 border border-white/10 text-xs font-bold inline-flex items-center gap-1.5 transition-all"
               >
                 {isCopied ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    <span className="text-emerald-700">Copied</span>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="text-emerald-300">Copied</span>
                   </>
                 ) : (
                   <>
@@ -405,7 +405,7 @@ export const DailyBibleVerseWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={handleShare}
-                className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0B1F4D] text-xs font-extrabold inline-flex items-center gap-1.5 transition-all"
+                className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#050811] text-xs font-extrabold inline-flex items-center gap-1.5 transition-all"
               >
                 <Share2 className="w-3.5 h-3.5" />
                 <span>Share</span>

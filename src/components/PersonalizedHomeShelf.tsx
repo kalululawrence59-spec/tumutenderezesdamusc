@@ -29,16 +29,16 @@ export const PersonalizedHomeShelf: React.FC<PersonalizedHomeShelfProps> = ({ on
   const topGenre = tasteProfile.topGenres[0]?.genre || 'Choirs & Choral';
 
   return (
-    <section className="py-4 sm:py-6">
+    <section className="py-3 sm:py-4">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="flex items-end justify-between gap-3 mb-3.5 sm:mb-4">
           <div className="min-w-0">
-            <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#0B1F4D] truncate">
-              Recommended For You
+            <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight text-white truncate">
+              Recommended Music
             </h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5 truncate">
-              Tailored from your listening · {topGenre}
+            <p className="text-xs sm:text-sm text-slate-400 mt-0.5 truncate">
+              Personalized for your worship · {topGenre}
             </p>
           </div>
 
@@ -46,17 +46,17 @@ export const PersonalizedHomeShelf: React.FC<PersonalizedHomeShelfProps> = ({ on
             <button
               type="button"
               onClick={onExploreForYou}
-              className="text-xs sm:text-sm font-bold text-blue-700 hover:text-[#0B1F4D] transition-colors flex items-center gap-1 whitespace-nowrap py-1.5 px-2 rounded-lg hover:bg-blue-50"
+              className="text-xs sm:text-sm font-bold text-amber-400 hover:text-amber-300 transition-colors flex items-center gap-1 whitespace-nowrap py-1.5 px-2.5 rounded-full hover:bg-white/[0.06] cursor-pointer"
             >
               <span>See All</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
 
-            <div className="hidden sm:flex items-center gap-1">
+            <div className="hidden sm:flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => scroll('left')}
-                className="p-1.5 rounded-full bg-white hover:bg-blue-50 text-[#0B1F4D] transition-colors border border-blue-200 shadow-xs"
+                className="p-1.5 rounded-full bg-[#0B1221] hover:bg-blue-700 text-white transition-colors border border-white/10 cursor-pointer"
                 aria-label="Scroll left"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -64,7 +64,7 @@ export const PersonalizedHomeShelf: React.FC<PersonalizedHomeShelfProps> = ({ on
               <button
                 type="button"
                 onClick={() => scroll('right')}
-                className="p-1.5 rounded-full bg-white hover:bg-blue-50 text-[#0B1F4D] transition-colors border border-blue-200 shadow-xs"
+                className="p-1.5 rounded-full bg-[#0B1221] hover:bg-blue-700 text-white transition-colors border border-white/10 cursor-pointer"
                 aria-label="Scroll right"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -76,11 +76,16 @@ export const PersonalizedHomeShelf: React.FC<PersonalizedHomeShelfProps> = ({ on
         {/* Horizontal Shelf */}
         <div
           ref={scrollRef}
-          className="flex gap-3 sm:gap-5 overflow-x-auto pb-2 scrollbar-none scroll-smooth -mx-3 px-3 sm:mx-0 sm:px-0"
+          className="flex gap-3 sm:gap-4 overflow-x-auto pb-2 scrollbar-none scroll-smooth -mx-3 px-3 sm:mx-0 sm:px-0"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {topPicks.map((item) => (
-            <RecommendedMovieCard key={item.movie.id} item={item} layout="shelf" />
+            <RecommendedMovieCard
+              key={item.movie.id}
+              item={item}
+              layout="shelf"
+              queue={topPicks.map((p) => p.movie)}
+            />
           ))}
         </div>
       </div>

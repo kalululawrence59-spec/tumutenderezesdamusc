@@ -13,6 +13,7 @@ import {
   clearFirestoreWriteQuotaGuard
 } from './firebase/config';
 import { Navbar } from './components/Navbar';
+import { DesktopSidebar } from './components/DesktopSidebar';
 import { BottomNav, MainAppTab } from './components/BottomNav';
 import { HeroSlider } from './components/HeroSlider';
 import { PersonalizedHomeShelf } from './components/PersonalizedHomeShelf';
@@ -27,8 +28,6 @@ import {
   Music,
   Video,
   BookOpen,
-  Heart,
-  LayoutGrid,
   ShieldAlert,
   Download,
   Check,
@@ -36,9 +35,11 @@ import {
   RefreshCw,
   X,
   Sparkles,
-  Share2,
-  Settings,
-  Mic2
+  Mic2,
+  Disc,
+  Play,
+  Compass,
+  Headphones
 } from 'lucide-react';
 import { GenreType, Movie } from './types';
 
@@ -73,8 +74,8 @@ const RecommendModal = lazy(() =>
 function SectionLoadingFallback() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 flex items-center justify-center">
-      <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white border border-blue-100 shadow-sm text-xs font-semibold text-[#0B1F4D]">
-        <RefreshCw className="w-4 h-4 text-blue-700 animate-spin" />
+      <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#0B1221] border border-white/10 shadow-lg text-xs font-semibold text-slate-200">
+        <RefreshCw className="w-4 h-4 text-amber-400 animate-spin" />
         <span>Loading view...</span>
       </div>
     </div>
@@ -85,6 +86,16 @@ function isAudioCatalogTrack(m: Movie): boolean {
   if (m.mediaType === 'audio') return true;
   const url = (m.audioUrl || m.videoUrl || '').toLowerCase();
   return /\.(mp3|wav|m4a|aac|flac|ogg|weba)(\?|$)/.test(url);
+}
+
+function matchesWorshipGenre(m: Movie, genre: GenreType): boolean {
+  if (m.genre === genre || m.category === genre) return true;
+  const g = (m.genre || '').toLowerCase();
+  const c = (m.category || '').toLowerCase();
+  if (genre === 'Choirs & Choral' && (g === 'sda choirs' || c === 'sda choirs')) return true;
+  if (genre === 'Acapella & Quartets' && (g === 'quartets & acapella' || c === 'quartets & acapella')) return true;
+  if (genre === 'Youth & Praise' && (g === 'youth praise' || c === 'youth praise')) return true;
+  return false;
 }
 
 function MainContent() {
@@ -99,7 +110,7 @@ function MainContent() {
   const [adminTab, setAdminTab] = useState<'content' | 'users' | 'analytics' | 'database' | 'ads'>('content');
   const [legalPage, setLegalPage] = useState<'privacy' | 'terms' | 'about' | 'contact' | null>(null);
   const [websiteModalOpen, setWebsiteModalOpen] = useState(false);
-  const [moreExpanded, setMoreExpanded] = useState(false);
+  const [externalSignInOpen, setExternalSignInOpen] = useState(false);
 
   const {
     movies,
@@ -108,6 +119,7 @@ function MainContent() {
     isPlayerMinimized,
     playbackQueue,
     queueLabel,
+    openPlayer,
     minimizePlayer,
     expandPlayer,
     closePlayer,
@@ -171,7 +183,7 @@ function MainContent() {
     return () => window.removeEventListener('kazinga-apply-uploaded-link', handleAttachFromTopBar);
   }, [isAdmin]);
 
-  // Automatically minimize expanded player into the Floating Mini Player when switching tabs
+  // Automatically minimize expanded player into the Floating Mini Player / Bottom Dock when switching tabs
   useEffect(() => {
     if (prevTabRef.current !== currentTab) {
       prevTabRef.current = currentTab;
@@ -184,11 +196,11 @@ function MainContent() {
 
   if (isSuspended) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#F4F8FF] to-white flex items-center justify-center p-6 text-center text-[#0B1F4D]">
-        <div className="max-w-md bg-white border border-blue-100 rounded-3xl p-8 space-y-4 shadow-xl">
-          <ShieldAlert className="w-12 h-12 text-amber-500 mx-auto" />
+      <div className="min-h-screen bg-[#050811] flex items-center justify-center p-6 text-center text-white">
+        <div className="max-w-md bg-[#0B1221] border border-white/15 rounded-3xl p-8 space-y-4 shadow-2xl">
+          <ShieldAlert className="w-12 h-12 text-amber-400 mx-auto" />
           <h2 className="text-xl font-extrabold">Account Suspended</h2>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-slate-400">
             Your Tumutendereze SDA Music viewer account has been suspended by an administrator. Please contact ministry support.
           </p>
         </div>
@@ -196,19 +208,80 @@ function MainContent() {
     );
   }
 
-  // Real Firestore catalog categorization for Homepage Sections
+  // Real Firestore catalog categorization for Streaming Shelves
   const sortedNewest = [...movies].sort(
     (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
   );
 
   const audioCatalog = movies.filter(isAudioCatalogTrack);
-  const featuredMusicPool = audioCatalog.length > 0 ? audioCatalog : movies;
-  const featuredMusic = [...featuredMusicPool]
-    .sort((a, b) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0) || (b.playsCount || 0) - (a.playsCount || 0))
-    .slice(0, 6);
+  const musicPool = audioCatalog.length > 0 ? audioCatalog : movies;
+
+  const trendingMusic = [...musicPool]
+    .sort(
+      (a, b) =>
+        (b.playsCount || 0) + (b.viewsCount || 0) - ((a.playsCount || 0) + (a.viewsCount || 0)) ||
+        (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0) ||
+        b.rating - a.rating
+    )
+    .slice(0, 12);
+
+  const recentlyAddedMusic = [...musicPool]
+    .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
+    .slice(0, 12);
 
   const videoCatalog = sortedNewest.filter((m) => !isAudioCatalogTrack(m));
-  const latestVideos = (videoCatalog.length > 0 ? videoCatalog : sortedNewest).slice(0, 4);
+  const latestVideos = (videoCatalog.length > 0 ? videoCatalog : sortedNewest).slice(0, 8);
+
+  const gospelPlaylists: Array<{
+    genre: GenreType;
+    title: string;
+    subtitle: string;
+    icon: React.ComponentType<{ className?: string }>;
+    accent: string;
+  }> = [
+    {
+      genre: 'Choirs & Choral',
+      title: 'Choirs & Choral',
+      subtitle: 'Sanctuary harmonies',
+      icon: Mic2,
+      accent: 'from-blue-700/40 to-[#0B1221] border-blue-500/30'
+    },
+    {
+      genre: 'Acapella & Quartets',
+      title: 'Quartets & Acapella',
+      subtitle: 'Four-part vocals',
+      icon: Disc,
+      accent: 'from-amber-500/25 to-[#0B1221] border-amber-400/30'
+    },
+    {
+      genre: 'Hymns & Vespers',
+      title: 'Hymns & Vespers',
+      subtitle: 'SDA Church Hymnal',
+      icon: BookOpen,
+      accent: 'from-indigo-600/35 to-[#0B1221] border-indigo-400/30'
+    },
+    {
+      genre: 'Youth & Praise',
+      title: 'Youth & Praise',
+      subtitle: 'Camp & AY rallies',
+      icon: Sparkles,
+      accent: 'from-sky-600/30 to-[#0B1221] border-sky-400/30'
+    },
+    {
+      genre: 'Instrumental Worship',
+      title: 'Instrumental',
+      subtitle: 'Peaceful devotion',
+      icon: Headphones,
+      accent: 'from-blue-800/45 to-[#0B1221] border-blue-400/30'
+    },
+    {
+      genre: 'Sermon Melodies',
+      title: 'Sermon Melodies',
+      subtitle: 'Prayer & scripture',
+      icon: Music,
+      accent: 'from-amber-600/25 to-[#0B1221] border-amber-500/30'
+    }
+  ];
 
   const navigateToGenre = (genre: GenreType | 'All') => {
     setSelectedGenre(genre);
@@ -216,20 +289,25 @@ function MainContent() {
   };
 
   const handleSelectBottomTab = (tab: MainAppTab) => {
-    if (tab === 'music' || tab === 'videos') {
+    if (tab === 'music' || tab === 'videos' || tab === 'home') {
       setSelectedGenre('All');
     }
     setCurrentTab(tab);
   };
 
-  // Bottom spacing accommodates mobile bottom nav (56px) + optional floating mini-player
+  // Bottom spacing accommodates mobile bottom nav (56px) + mini-player AND desktop 84px full-width bottom player
   const mainBottomPadding =
     activeMovie && isPlayerMinimized
-      ? 'pb-36 md:pb-28'
+      ? 'pb-36 md:pb-24'
       : 'pb-20 md:pb-12';
 
+  const footerBottomPadding =
+    activeMovie && isPlayerMinimized
+      ? 'pb-36 md:pb-28'
+      : 'pb-24 md:pb-10';
+
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#F4F8FF] via-white to-[#EFF6FF] text-[#0B1F4D] flex flex-col font-sans selection:bg-amber-300 selection:text-[#0B1F4D] relative">
+    <div className="min-h-screen bg-[#050811] text-slate-100 flex font-sans selection:bg-amber-400 selection:text-[#050811] relative overflow-x-clip">
       {/* Optional subtle uploaded website background */}
       {websiteBackgroundUrl && (
         <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
@@ -237,356 +315,382 @@ function MainContent() {
             src={websiteBackgroundUrl}
             alt=""
             className="w-full h-full object-cover transition-opacity duration-500"
-            style={{ opacity: Math.min(0.18, websiteBackgroundOpacity) }}
+            style={{ opacity: Math.min(0.16, websiteBackgroundOpacity) }}
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#F4F8FF]/85 via-white/90 to-[#EFF6FF]/95" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#050811]/85 via-[#050811]/92 to-[#050811]" />
         </div>
       )}
 
-      {/* Persistent Background Upload Progress Bar */}
-      <BackgroundUploadTray />
-
-      {/* Compact Top Header */}
-      <Navbar
+      {/* Fixed Desktop Left Sidebar */}
+      <DesktopSidebar
         currentTab={currentTab}
-        setCurrentTab={setCurrentTab}
-        onSelectAdminTab={(tab) => setAdminTab(tab)}
+        onSelectTab={handleSelectBottomTab}
+        onSelectGenre={(g) => setSelectedGenre(g)}
+        onOpenAdmin={(subTab) => {
+          setAdminTab(subTab);
+          setCurrentTab('admin');
+        }}
+        onOpenWebsiteModal={() => setWebsiteModalOpen(true)}
+        onOpenSignIn={() => setExternalSignInOpen(true)}
       />
 
-      {quotaPaused && !quotaBannerDismissed && (
-        <div className="relative z-20 max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-3">
-          <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#0B1F4D]">
-            <div className="flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
-                <p className="font-bold">
-                  Cloud Saves Temporarily Paused (Daily Firestore Write Limit Reached)
-                </p>
-                <p className="text-[11px] text-slate-600 leading-relaxed">
-                  Music streaming and local playlists continue working normally. Cloud writes reset automatically tomorrow.
-                </p>
+      {/* Primary Content Column (offset by desktop sidebar width) */}
+      <div className="flex-1 min-w-0 flex flex-col md:pl-64 lg:pl-72 relative z-10">
+        {/* Persistent Background Upload Progress Bar */}
+        <BackgroundUploadTray />
+
+        {/* Sticky Header (Desktop Search Bar + Quick Nav / Mobile Compact Brand + Search + Profile + Menu) */}
+        <Navbar
+          currentTab={currentTab}
+          setCurrentTab={setCurrentTab}
+          onSelectAdminTab={(tab) => setAdminTab(tab)}
+          externalSignInOpen={externalSignInOpen}
+          onCloseExternalSignIn={() => setExternalSignInOpen(false)}
+        />
+
+        {quotaPaused && !quotaBannerDismissed && (
+          <div className="relative z-20 max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 pt-3">
+            <div className="rounded-2xl bg-amber-500/10 border border-amber-400/30 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-100">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="font-bold text-white">
+                    Cloud Saves Temporarily Paused (Daily Firestore Write Limit Reached)
+                  </p>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Music streaming and local playlists continue working normally. Cloud writes reset automatically tomorrow.
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  clearFirestoreWriteQuotaGuard();
-                  setQuotaPaused(false);
-                }}
-                className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0B1F4D] font-bold text-[11px] transition"
-              >
-                Retry Cloud Sync
-              </button>
-              <button
-                type="button"
-                onClick={() => setQuotaBannerDismissed(true)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-[#0B1F4D] hover:bg-amber-100 transition"
-                aria-label="Dismiss notice"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearFirestoreWriteQuotaGuard();
+                    setQuotaPaused(false);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#050811] font-extrabold text-[11px] transition"
+                >
+                  Retry Cloud Sync
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuotaBannerDismissed(true)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition"
+                  aria-label="Dismiss notice"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Main Content */}
-      <main className={`flex-1 relative z-10 ${mainBottomPadding}`}>
-        {/* TAB 1: MOBILE-FIRST HOMEPAGE */}
-        {currentTab === 'home' && (
-          <div className="space-y-5 sm:space-y-7">
-            {/* 1. Hero Banner (SDA Choir Photography, Branding, Worship Tagline, Play Music CTA) */}
-            <HeroSlider
-              movies={movies}
-              onBrowseMusic={() => {
-                setSelectedGenre('All');
-                setCurrentTab('music');
-              }}
-            />
+        {/* Main Content */}
+        <main className={`flex-1 relative z-10 ${mainBottomPadding}`}>
+          {/* TAB 1: STREAMING HOMEPAGE */}
+          {currentTab === 'home' && (
+            <div className="space-y-5 sm:space-y-7 pt-3 sm:pt-4">
+              {/* 1. Featured Choir Banner */}
+              <HeroSlider
+                movies={movies}
+                onBrowseMusic={() => {
+                  setSelectedGenre('All');
+                  setCurrentTab('music');
+                }}
+              />
 
-            {/* 2. Quick Navigation (Music, Videos, Gospel, Favorites, More) */}
-            <section aria-label="Quick navigation" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-              <div className="grid grid-cols-5 gap-2 sm:gap-3.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedGenre('All');
-                    setCurrentTab('music');
-                  }}
-                  className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 sm:py-3.5 rounded-2xl bg-white hover:bg-blue-50 border border-blue-100 shadow-xs hover:shadow-sm transition-all min-h-[68px] cursor-pointer group"
-                >
-                  <span className="w-9 h-9 rounded-xl bg-[#0B1F4D] text-amber-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                    <Music className="w-4 h-4" />
-                  </span>
-                  <span className="text-[11px] sm:text-xs font-bold text-[#0B1F4D] whitespace-nowrap">
-                    Music
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedGenre('All');
-                    setCurrentTab('videos');
-                  }}
-                  className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 sm:py-3.5 rounded-2xl bg-white hover:bg-blue-50 border border-blue-100 shadow-xs hover:shadow-sm transition-all min-h-[68px] cursor-pointer group"
-                >
-                  <span className="w-9 h-9 rounded-xl bg-blue-700 text-white flex items-center justify-center group-hover:scale-105 transition-transform">
-                    <Video className="w-4 h-4" />
-                  </span>
-                  <span className="text-[11px] sm:text-xs font-bold text-[#0B1F4D] whitespace-nowrap">
-                    Videos
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => navigateToGenre('Choirs & Choral')}
-                  className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 sm:py-3.5 rounded-2xl bg-white hover:bg-blue-50 border border-blue-100 shadow-xs hover:shadow-sm transition-all min-h-[68px] cursor-pointer group"
-                >
-                  <span className="w-9 h-9 rounded-xl bg-amber-400 text-[#0B1F4D] flex items-center justify-center group-hover:scale-105 transition-transform">
-                    <BookOpen className="w-4 h-4" />
-                  </span>
-                  <span className="text-[11px] sm:text-xs font-bold text-[#0B1F4D] whitespace-nowrap">
-                    Gospel
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setCurrentTab('watchlist')}
-                  className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 sm:py-3.5 rounded-2xl bg-white hover:bg-blue-50 border border-blue-100 shadow-xs hover:shadow-sm transition-all min-h-[68px] cursor-pointer group"
-                >
-                  <span className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center group-hover:scale-105 transition-transform">
-                    <Heart className="w-4 h-4" />
-                  </span>
-                  <span className="text-[11px] sm:text-xs font-bold text-[#0B1F4D] whitespace-nowrap">
-                    Favorites
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setMoreExpanded((prev) => !prev)}
-                  aria-expanded={moreExpanded}
-                  className={`flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 sm:py-3.5 rounded-2xl border shadow-xs transition-all min-h-[68px] cursor-pointer group ${
-                    moreExpanded
-                      ? 'bg-[#0B1F4D] border-[#0B1F4D] text-white'
-                      : 'bg-white hover:bg-blue-50 border-blue-100 text-[#0B1F4D]'
-                  }`}
-                >
-                  <span
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform ${
-                      moreExpanded ? 'bg-amber-400 text-[#0B1F4D]' : 'bg-blue-50 text-[#0B1F4D]'
-                    }`}
-                  >
-                    <LayoutGrid className="w-4 h-4" />
-                  </span>
-                  <span className="text-[11px] sm:text-xs font-bold whitespace-nowrap">
-                    More
-                  </span>
-                </button>
-              </div>
-
-              {/* Expandable More Quick Links Strip */}
-              {moreExpanded && (
-                <div className="mt-3 p-3 rounded-2xl bg-white border border-blue-100 shadow-sm grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => navigateToGenre('Acapella & Quartets')}
-                    className="px-3 py-2.5 rounded-xl bg-blue-50/70 hover:bg-blue-100 text-xs font-bold text-[#0B1F4D] flex items-center gap-2 min-h-[44px]"
-                  >
-                    <Mic2 className="w-4 h-4 text-blue-700 shrink-0" />
-                    <span className="truncate">Quartets</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigateToGenre('Hymns & Vespers')}
-                    className="px-3 py-2.5 rounded-xl bg-blue-50/70 hover:bg-blue-100 text-xs font-bold text-[#0B1F4D] flex items-center gap-2 min-h-[44px]"
-                  >
-                    <BookOpen className="w-4 h-4 text-blue-700 shrink-0" />
-                    <span className="truncate">Hymns &amp; Vespers</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentTab('foryou')}
-                    className="px-3 py-2.5 rounded-xl bg-blue-50/70 hover:bg-blue-100 text-xs font-bold text-[#0B1F4D] flex items-center gap-2 min-h-[44px]"
-                  >
-                    <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-                    <span className="truncate">For You</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentTab('community')}
-                    className="px-3 py-2.5 rounded-xl bg-blue-50/70 hover:bg-blue-100 text-xs font-bold text-[#0B1F4D] flex items-center gap-2 min-h-[44px]"
-                  >
-                    <Share2 className="w-4 h-4 text-blue-700 shrink-0" />
-                    <span className="truncate">Community</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentTab('settings')}
-                    className="px-3 py-2.5 rounded-xl bg-[#0B1F4D] text-white text-xs font-bold flex items-center gap-2 min-h-[44px] col-span-2 sm:col-span-4 justify-center"
-                  >
-                    <Settings className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span>Open Settings, Account &amp; Admin Tools</span>
-                  </button>
-                </div>
-              )}
-            </section>
-
-            {/* Loading State while Firestore fetches catalog */}
-            {isLoadingMovies && movies.length === 0 ? (
-              <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-6">
-                <div className="space-y-3">
-                  <div className="h-6 w-40 rounded-lg bg-blue-100/80 animate-pulse" />
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-5">
-                    {[1, 2, 3, 4].map((n) => (
-                      <div key={n} className="bg-white rounded-2xl border border-blue-100 p-3 space-y-2.5 animate-pulse">
-                        <div className="aspect-square rounded-xl bg-blue-50" />
-                        <div className="h-4 bg-blue-100 rounded w-3/4" />
-                        <div className="h-3 bg-blue-50 rounded w-1/2" />
-                      </div>
-                    ))}
+              {/* 2. Gospel Categories & Playlists Shelf */}
+              <section aria-label="Gospel categories and playlists" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+                <div className="flex items-end justify-between gap-3 mb-3">
+                  <div>
+                    <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
+                      <Compass className="w-4 h-4 text-amber-400" />
+                      <span>Gospel Categories &amp; Playlists</span>
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Explore curated Adventist choirs, quartets &amp; Sabbath hymnal collections
+                    </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => navigateToGenre('All')}
+                    className="text-xs sm:text-sm font-bold text-amber-400 hover:text-amber-300 transition-colors whitespace-nowrap py-1 px-2 rounded-full hover:bg-white/[0.06] cursor-pointer"
+                  >
+                    Browse All →
+                  </button>
                 </div>
-              </div>
-            ) : movies.length === 0 ? (
-              <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-                <div className="bg-white border border-blue-100 rounded-3xl p-6 sm:p-10 text-center space-y-3 shadow-sm">
-                  <Music className="w-10 h-10 text-blue-700 mx-auto" />
-                  <h2 className="text-lg font-extrabold text-[#0B1F4D]">Sacred Catalog Ready</h2>
-                  <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
-                    Explore SDA Choirs, Quartets, and Hymns or upload tracks from the Admin Studio.
-                  </p>
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAdminTab('content');
-                        setCurrentTab('admin');
-                      }}
-                      className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0B1F4D] text-xs font-extrabold"
-                    >
-                      Open Admin Studio
-                    </button>
-                  )}
+
+                <div className="flex gap-2.5 sm:grid sm:grid-cols-3 lg:grid-cols-6 overflow-x-auto pb-1 scrollbar-none -mx-3 px-3 sm:mx-0 sm:px-0">
+                  {gospelPlaylists.map((item) => {
+                    const Icon = item.icon;
+                    const categoryTracks = movies.filter((m) => matchesWorshipGenre(m, item.genre));
+                    return (
+                      <div
+                        key={item.genre}
+                        onClick={() => navigateToGenre(item.genre)}
+                        className={`group relative min-w-[148px] sm:min-w-0 rounded-2xl bg-gradient-to-br ${item.accent} border p-3.5 cursor-pointer hover:brightness-110 transition-all shadow-lg shadow-black/25 flex flex-col justify-between gap-3`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="w-9 h-9 rounded-xl bg-[#050811]/60 border border-white/10 text-amber-400 flex items-center justify-center shrink-0">
+                            <Icon className="w-4 h-4" />
+                          </span>
+                          {categoryTracks.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openPlayer(categoryTracks[0], categoryTracks, item.title);
+                              }}
+                              aria-label={`Play ${item.title}`}
+                              className="w-8 h-8 rounded-full bg-amber-400 hover:bg-amber-300 text-[#050811] flex items-center justify-center shadow-md opacity-95 group-hover:scale-105 transition-transform cursor-pointer"
+                            >
+                              <Play className="w-3.5 h-3.5 fill-[#050811] translate-x-0.5" />
+                            </button>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-xs sm:text-sm font-bold text-white truncate group-hover:text-amber-300 transition-colors">
+                            {item.title}
+                          </h3>
+                          <p className="text-[11px] text-slate-300/80 truncate tabular-nums">
+                            {categoryTracks.length > 0 ? `${categoryTracks.length} tracks · ` : ''}
+                            {item.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
-            ) : (
-              <>
-                {/* 3. Featured Music (Two-column grid on small phones) */}
-                <MovieSection
-                  title="Featured Music"
-                  subtitle="Choir anthems, quartets & sacred hymns"
-                  movies={featuredMusic}
-                  layout="grid"
-                  variant="music"
-                  viewAllLabel="See All"
-                  onViewAll={() => {
-                    setSelectedGenre('All');
-                    setCurrentTab('music');
-                  }}
-                />
 
-                {/* 4. Latest Videos (Two-column grid on small phones) */}
-                <MovieSection
-                  title="Latest Videos"
-                  subtitle="Choir performances & Sabbath worship videos"
-                  movies={latestVideos}
-                  layout="grid"
-                  variant="video"
-                  viewAllLabel="See All"
-                  onViewAll={() => {
-                    setSelectedGenre('All');
-                    setCurrentTab('videos');
-                  }}
-                />
+              {/* Loading State while Firestore fetches catalog */}
+              {isLoadingMovies && movies.length === 0 ? (
+                <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-6">
+                  <div className="space-y-3">
+                    <div className="h-6 w-44 rounded-lg bg-white/10 animate-pulse" />
+                    <div className="flex gap-3 sm:gap-4 overflow-hidden">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <div key={n} className="w-[154px] sm:w-[192px] shrink-0 bg-[#0B1221] rounded-2xl border border-white/[0.08] p-3 space-y-2.5 animate-pulse">
+                          <div className="aspect-square rounded-xl bg-white/[0.06]" />
+                          <div className="h-4 bg-white/10 rounded w-3/4" />
+                          <div className="h-3 bg-white/[0.06] rounded w-1/2" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : movies.length === 0 ? (
+                <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+                  <div className="bg-[#0B1221] border border-white/[0.08] rounded-3xl p-6 sm:p-10 text-center space-y-3 shadow-xl">
+                    <Music className="w-10 h-10 text-amber-400 mx-auto" />
+                    <h2 className="text-lg font-extrabold text-white">Sacred Catalog Ready</h2>
+                    <p className="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
+                      Explore SDA Choirs, Quartets, and Hymns or upload tracks from the Admin Studio.
+                    </p>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminTab('content');
+                          setCurrentTab('admin');
+                        }}
+                        className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#050811] text-xs font-extrabold"
+                      >
+                        Open Admin Studio
+                      </button>
+                    )}
+                  </div>
+                </section>
+              ) : (
+                <>
+                  {/* 3. Trending Music Shelf (Horizontally Scrollable) */}
+                  <MovieSection
+                    title="Trending Music"
+                    subtitle="Most streamed choir anthems, quartets & praise songs"
+                    movies={trendingMusic}
+                    layout="shelf"
+                    variant="music"
+                    viewAllLabel="See All"
+                    onViewAll={() => {
+                      setSelectedGenre('All');
+                      setCurrentTab('music');
+                    }}
+                  />
 
-                {/* 5. Personalized For You Shelf */}
-                <PersonalizedHomeShelf onExploreForYou={() => setCurrentTab('foryou')} />
-              </>
-            )}
+                  {/* 4. Recently Added Shelf (Horizontally Scrollable) */}
+                  <MovieSection
+                    title="Recently Added"
+                    subtitle="Freshly uploaded Adventist songs & hymns"
+                    movies={recentlyAddedMusic}
+                    layout="shelf"
+                    variant="music"
+                    viewAllLabel="See All"
+                    onViewAll={() => {
+                      setSelectedGenre('All');
+                      setCurrentTab('music');
+                    }}
+                  />
 
-            {/* 6. Leaderboard / Sponsored Ad Banner (Preserved) */}
-            <AdBanner placement="leaderboard" />
+                  {/* 5. Personalized Recommended Music Shelf */}
+                  <PersonalizedHomeShelf onExploreForYou={() => setCurrentTab('foryou')} />
 
-            {/* 7. Preserved Sabbath Alert & Daily Adventist Scripture */}
-            <SabbathAlertSection />
-            <DailyBibleVerseWidget />
-          </div>
-        )}
+                  {/* 6. Clearly Separated Latest Videos Section */}
+                  {latestVideos.length > 0 && (
+                    <div className="pt-3 border-t border-white/[0.07]">
+                      <MovieSection
+                        title="Latest Videos"
+                        subtitle="Watch Adventist choir performances & Sabbath worship sessions"
+                        movies={latestVideos}
+                        layout="shelf"
+                        variant="video"
+                        viewAllLabel="See All"
+                        onViewAll={() => {
+                          setSelectedGenre('All');
+                          setCurrentTab('videos');
+                        }}
+                      />
+                    </div>
+                  )}
+                </>
+              )}
 
-        {/* TAB 2: MUSIC LIBRARY */}
-        {currentTab === 'music' && (
-          <Suspense fallback={<SectionLoadingFallback />}>
-            <GenreExplorer mediaFilter="audio" />
-          </Suspense>
-        )}
+              {/* 7. Leaderboard / Sponsored Ad Banner (Preserved) */}
+              <AdBanner placement="leaderboard" />
 
-        {/* TAB 3: LATEST VIDEOS */}
-        {currentTab === 'videos' && (
-          <Suspense fallback={<SectionLoadingFallback />}>
-            <GenreExplorer mediaFilter="video" />
-          </Suspense>
-        )}
+              {/* 8. Preserved Sabbath Alert & Daily Adventist Scripture */}
+              <SabbathAlertSection />
+              <DailyBibleVerseWidget />
+            </div>
+          )}
 
-        {/* TAB 4: GENRES / GOSPEL EXPLORER */}
-        {currentTab === 'genres' && (
-          <Suspense fallback={<SectionLoadingFallback />}>
-            <GenreExplorer mediaFilter="all" />
-          </Suspense>
-        )}
+          {/* TAB 2: MUSIC LIBRARY */}
+          {currentTab === 'music' && (
+            <Suspense fallback={<SectionLoadingFallback />}>
+              <GenreExplorer mediaFilter="audio" />
+            </Suspense>
+          )}
 
-        {/* TAB 5: FAVORITES / WATCHLIST */}
-        {currentTab === 'watchlist' && (
-          <Suspense fallback={<SectionLoadingFallback />}>
-            <WatchlistPage
-              onBrowse={() => {
-                setSelectedGenre('All');
-                setCurrentTab('music');
+          {/* TAB 3: LATEST VIDEOS */}
+          {currentTab === 'videos' && (
+            <Suspense fallback={<SectionLoadingFallback />}>
+              <GenreExplorer mediaFilter="video" />
+            </Suspense>
+          )}
+
+          {/* TAB 4: GENRES / GOSPEL EXPLORER */}
+          {currentTab === 'genres' && (
+            <Suspense fallback={<SectionLoadingFallback />}>
+              <GenreExplorer mediaFilter="all" />
+            </Suspense>
+          )}
+
+          {/* TAB 5: FAVORITES / WATCHLIST */}
+          {currentTab === 'watchlist' && (
+            <Suspense fallback={<SectionLoadingFallback />}>
+              <WatchlistPage
+                onBrowse={() => {
+                  setSelectedGenre('All');
+                  setCurrentTab('music');
+                }}
+              />
+            </Suspense>
+          )}
+
+          {/* TAB 6: SETTINGS & MINISTRY HUB */}
+          {currentTab === 'settings' && (
+            <SettingsPage
+              onNavigateTab={setCurrentTab}
+              onOpenAdmin={(subTab) => {
+                setAdminTab(subTab);
+                setCurrentTab('admin');
               }}
+              onOpenWebsiteModal={() => setWebsiteModalOpen(true)}
+              onOpenLegal={(page) => setLegalPage(page)}
             />
-          </Suspense>
-        )}
+          )}
 
-        {/* TAB 6: SETTINGS & MINISTRY HUB */}
-        {currentTab === 'settings' && (
-          <SettingsPage
-            onNavigateTab={setCurrentTab}
-            onOpenAdmin={(subTab) => {
-              setAdminTab(subTab);
-              setCurrentTab('admin');
-            }}
-            onOpenWebsiteModal={() => setWebsiteModalOpen(true)}
-            onOpenLegal={(page) => setLegalPage(page)}
-          />
-        )}
+          {/* TAB 7: FOR YOU PERSONALIZED HUB */}
+          {currentTab === 'foryou' && (
+            <Suspense fallback={<SectionLoadingFallback />}>
+              <ForYouSection />
+            </Suspense>
+          )}
 
-        {/* TAB 7: FOR YOU PERSONALIZED HUB */}
-        {currentTab === 'foryou' && (
-          <Suspense fallback={<SectionLoadingFallback />}>
-            <ForYouSection />
-          </Suspense>
-        )}
+          {/* TAB 8: COMMUNITY RECOMMENDATIONS */}
+          {currentTab === 'community' && (
+            <Suspense fallback={<SectionLoadingFallback />}>
+              <CommunityFeed />
+            </Suspense>
+          )}
 
-        {/* TAB 8: COMMUNITY RECOMMENDATIONS */}
-        {currentTab === 'community' && (
-          <Suspense fallback={<SectionLoadingFallback />}>
-            <CommunityFeed />
-          </Suspense>
-        )}
+          {/* TAB 9: ADMIN DASHBOARD (Strictly Admin Only) */}
+          {currentTab === 'admin' && isAdmin && (
+            <Suspense fallback={<SectionLoadingFallback />}>
+              <AdminDashboard initialTab={adminTab} />
+            </Suspense>
+          )}
+        </main>
 
-        {/* TAB 9: ADMIN DASHBOARD (Strictly Admin Only) */}
-        {currentTab === 'admin' && isAdmin && (
-          <Suspense fallback={<SectionLoadingFallback />}>
-            <AdminDashboard initialTab={adminTab} />
-          </Suspense>
-        )}
-      </main>
+        {/* Midnight Navy Clean Footer */}
+        <footer className={`bg-[#060912] text-slate-300 pt-8 text-xs border-t border-white/[0.08] ${footerBottomPadding}`}>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-xl ring-1 ring-amber-400/70 bg-[#0B1221] overflow-hidden shrink-0">
+                  <img
+                    src="/assets/aistudio/file_00000000d7488210811c00094f7b7bf4_9708a707.png"
+                    alt="Tumutendereze SDA Music"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div>
+                  <span className="text-base font-extrabold text-white tracking-tight block leading-none">
+                    Tumutendereze <span className="text-amber-400">SDA Music</span>
+                  </span>
+                  <span className="text-[11px] text-slate-400 mt-1 block">
+                    Worship · Praise · Be Inspired
+                  </span>
+                </div>
+              </div>
 
-      {/* PERSISTENT VIDEO / AUDIO PLAYER + FLOATING MINI-PLAYER (Fixed above mobile bottom nav) */}
+              <div className="flex items-center flex-wrap gap-4 text-xs font-medium">
+                <button type="button" onClick={() => setCurrentTab('music')} className="hover:text-amber-400 transition-colors">Music</button>
+                <button type="button" onClick={() => setCurrentTab('videos')} className="hover:text-amber-400 transition-colors">Videos</button>
+                <button type="button" onClick={() => navigateToGenre('Choirs & Choral')} className="hover:text-amber-400 transition-colors">Gospel</button>
+                <button type="button" onClick={() => setCurrentTab('watchlist')} className="hover:text-amber-400 transition-colors">Favorites</button>
+                <button type="button" onClick={() => setCurrentTab('community')} className="hover:text-amber-400 transition-colors">Community</button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdminTab('content');
+                      setCurrentTab('admin');
+                    }}
+                    className="text-amber-400 hover:text-amber-300 font-bold transition-colors"
+                  >
+                    Admin Console
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-5 border-t border-white/[0.06] text-[11px] text-slate-400">
+              <p>© {new Date().getFullYear()} Tumutendereze SDA Music · Seventh-day Adventist Sacred Praise.</p>
+              <div className="flex items-center flex-wrap gap-4">
+                <button type="button" onClick={() => setWebsiteModalOpen(true)} className="text-amber-400 hover:text-amber-300 font-semibold transition-colors">Install App</button>
+                <button type="button" onClick={() => setLegalPage('about')} className="hover:text-white transition-colors">About Us</button>
+                <button type="button" onClick={() => setLegalPage('privacy')} className="hover:text-white transition-colors">Privacy Policy</button>
+                <button type="button" onClick={() => setLegalPage('terms')} className="hover:text-white transition-colors">Terms</button>
+                <button type="button" onClick={() => setLegalPage('contact')} className="hover:text-white transition-colors">Contact</button>
+              </div>
+            </div>
+          </div>
+        </footer>
+      </div>
+
+      {/* PERSISTENT VIDEO / AUDIO PLAYER + DESKTOP BOTTOM DOCK + MOBILE MINI-PLAYER */}
       {activeMovie && (
         <Suspense fallback={null}>
           <VideoPlayerModal
@@ -625,63 +729,6 @@ function MainContent() {
         </Suspense>
       )}
 
-      {/* Deep Navy Clean Footer */}
-      <footer className="bg-[#0B1F4D] text-blue-100 pt-8 pb-24 md:pb-10 text-xs border-t border-blue-900">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl ring-2 ring-amber-400/70 bg-[#08163A] overflow-hidden shrink-0">
-                <img
-                  src="/assets/aistudio/file_00000000d7488210811c00094f7b7bf4_9708a707.png"
-                  alt="Tumutendereze SDA Music"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div>
-                <span className="text-base font-extrabold text-white tracking-tight block leading-none">
-                  Tumutendereze <span className="text-amber-400">SDA Music</span>
-                </span>
-                <span className="text-[11px] text-blue-200 mt-1 block">
-                  Worship · Praise · Be Inspired
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center flex-wrap gap-4 text-xs font-medium">
-              <button type="button" onClick={() => setCurrentTab('music')} className="hover:text-amber-300 transition-colors">Music</button>
-              <button type="button" onClick={() => setCurrentTab('videos')} className="hover:text-amber-300 transition-colors">Videos</button>
-              <button type="button" onClick={() => navigateToGenre('Choirs & Choral')} className="hover:text-amber-300 transition-colors">Gospel</button>
-              <button type="button" onClick={() => setCurrentTab('watchlist')} className="hover:text-amber-300 transition-colors">Favorites</button>
-              <button type="button" onClick={() => setCurrentTab('community')} className="hover:text-amber-300 transition-colors">Community</button>
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAdminTab('content');
-                    setCurrentTab('admin');
-                  }}
-                  className="text-amber-300 hover:text-amber-200 font-bold transition-colors"
-                >
-                  Admin Console
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-5 border-t border-blue-900 text-[11px] text-blue-200">
-            <p>© {new Date().getFullYear()} Tumutendereze SDA Music · Seventh-day Adventist Sacred Praise.</p>
-            <div className="flex items-center flex-wrap gap-4">
-              <button type="button" onClick={() => setWebsiteModalOpen(true)} className="text-amber-300 hover:text-amber-200 font-semibold transition-colors">Install App</button>
-              <button type="button" onClick={() => setLegalPage('about')} className="hover:text-white transition-colors">About Us</button>
-              <button type="button" onClick={() => setLegalPage('privacy')} className="hover:text-white transition-colors">Privacy Policy</button>
-              <button type="button" onClick={() => setLegalPage('terms')} className="hover:text-white transition-colors">Terms</button>
-              <button type="button" onClick={() => setLegalPage('contact')} className="hover:text-white transition-colors">Contact</button>
-            </div>
-          </div>
-        </div>
-      </footer>
-
       {/* Fixed Mobile Bottom Navigation */}
       <BottomNav currentTab={currentTab} onSelectTab={handleSelectBottomTab} />
 
@@ -690,10 +737,10 @@ function MainContent() {
 
       {/* Legal Information Modal */}
       {legalPage && (
-        <div className="fixed inset-0 z-50 bg-[#0B1F4D]/75 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-white border border-blue-100 rounded-3xl p-6 sm:p-8 max-w-2xl w-full max-h-[85vh] overflow-y-auto space-y-5 shadow-2xl text-[#0B1F4D]">
-            <div className="flex items-center justify-between border-b border-blue-100 pb-4">
-              <h3 className="text-lg sm:text-xl font-extrabold">
+        <div className="fixed inset-0 z-50 bg-[#050811]/85 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-[#0B1221] border border-white/15 rounded-3xl p-6 sm:p-8 max-w-2xl w-full max-h-[85vh] overflow-y-auto space-y-5 shadow-2xl text-slate-100">
+            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+              <h3 className="text-lg sm:text-xl font-extrabold text-white">
                 {legalPage === 'privacy' && 'Privacy Policy & Cookie Disclosure'}
                 {legalPage === 'terms' && 'Terms of Service'}
                 {legalPage === 'about' && 'About Tumutendereze SDA Music'}
@@ -702,43 +749,43 @@ function MainContent() {
               <button
                 type="button"
                 onClick={() => setLegalPage(null)}
-                className="px-3.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-xs font-bold text-[#0B1F4D]"
+                className="px-3.5 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-xs font-bold text-white"
               >
                 Close
               </button>
             </div>
 
             {legalPage === 'privacy' && (
-              <div className="space-y-3 text-xs sm:text-sm text-slate-600 leading-relaxed">
-                <p><strong>Effective Date:</strong> {new Date().getFullYear()}</p>
-                <p>At <strong>Tumutendereze SDA Music</strong>, protecting visitor privacy is a core priority. This Privacy Policy describes what information is used to deliver playlists, favorites, and audio streaming.</p>
-                <h4 className="text-sm font-bold text-[#0B1F4D] pt-2">Google DoubleClick DART Cookie &amp; AdSense</h4>
-                <p>Google is a third-party vendor on our site and uses cookies to serve relevant ads. Visitors may review Google advertising privacy settings at <code className="text-blue-700">https://policies.google.com/technologies/ads</code>.</p>
-                <h4 className="text-sm font-bold text-[#0B1F4D] pt-2">Analytics &amp; Personalization</h4>
+              <div className="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <p><strong className="text-white">Effective Date:</strong> {new Date().getFullYear()}</p>
+                <p>At <strong className="text-white">Tumutendereze SDA Music</strong>, protecting visitor privacy is a core priority. This Privacy Policy describes what information is used to deliver playlists, favorites, and audio streaming.</p>
+                <h4 className="text-sm font-bold text-amber-400 pt-2">Google DoubleClick DART Cookie &amp; AdSense</h4>
+                <p>Google is a third-party vendor on our site and uses cookies to serve relevant ads. Visitors may review Google advertising privacy settings at <code className="text-blue-400">https://policies.google.com/technologies/ads</code>.</p>
+                <h4 className="text-sm font-bold text-amber-400 pt-2">Analytics &amp; Personalization</h4>
                 <p>Tumutendereze SDA Music uses Firebase Authentication and Firestore strictly to preserve your favorites, playback progress, and ministry catalog analytics. We never sell personal data to third parties.</p>
               </div>
             )}
 
             {legalPage === 'terms' && (
-              <div className="space-y-3 text-xs sm:text-sm text-slate-600 leading-relaxed">
-                <p>By accessing <strong>Tumutendereze SDA Music</strong>, you agree to these Terms of Service.</p>
-                <h4 className="text-sm font-bold text-[#0B1F4D] pt-2">Content &amp; Streaming</h4>
+              <div className="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <p>By accessing <strong className="text-white">Tumutendereze SDA Music</strong>, you agree to these Terms of Service.</p>
+                <h4 className="text-sm font-bold text-amber-400 pt-2">Content &amp; Streaming</h4>
                 <p>All music and video content on Tumutendereze SDA Music is curated by authorized administrators and Adventist choirs for non-commercial worship and personal devotion.</p>
               </div>
             )}
 
             {legalPage === 'about' && (
-              <div className="space-y-3 text-xs sm:text-sm text-slate-600 leading-relaxed">
-                <p><strong>Tumutendereze SDA Music</strong> is a dedicated digital sanctuary celebrating Seventh-day Adventist choral praise, vocal quartets, church hymnal classics, and youth worship across Uganda and worldwide.</p>
+              <div className="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <p><strong className="text-white">Tumutendereze SDA Music</strong> is a dedicated digital sanctuary celebrating Seventh-day Adventist choral praise, vocal quartets, church hymnal classics, and youth worship across Uganda and worldwide.</p>
               </div>
             )}
 
             {legalPage === 'contact' && (
-              <div className="space-y-3 text-xs sm:text-sm text-slate-600 leading-relaxed">
+              <div className="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
                 <p>For music submissions, choir spotlights, or platform inquiries, contact our ministry team:</p>
-                <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-100 space-y-1 text-[#0B1F4D]">
-                  <p><strong>Platform:</strong> Tumutendereze SDA Music</p>
-                  <p><strong>Region:</strong> Kampala, Uganda &amp; Worldwide Fellowship</p>
+                <div className="p-4 rounded-2xl bg-[#070B14] border border-white/10 space-y-1 text-slate-200">
+                  <p><strong className="text-white">Platform:</strong> Tumutendereze SDA Music</p>
+                  <p><strong className="text-white">Region:</strong> Kampala, Uganda &amp; Worldwide Fellowship</p>
                 </div>
               </div>
             )}
@@ -759,7 +806,7 @@ function MainContent() {
             return (
               <div
                 key={task.id}
-                className="pointer-events-auto rounded-2xl p-3.5 bg-[#0B1F4D] border border-blue-700 text-white shadow-xl flex items-start gap-3"
+                className="pointer-events-auto rounded-2xl p-3.5 bg-[#0B1221] border border-blue-500/35 text-white shadow-2xl flex items-start gap-3"
               >
                 <div
                   className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
@@ -767,7 +814,7 @@ function MainContent() {
                       ? 'bg-emerald-500 text-white'
                       : task.status === 'error'
                         ? 'bg-red-500/20 text-red-300'
-                        : 'bg-amber-400 text-[#0B1F4D]'
+                        : 'bg-amber-400 text-[#050811]'
                   }`}
                 >
                   {task.status === 'completed' ? (
@@ -791,7 +838,7 @@ function MainContent() {
                     <button
                       type="button"
                       onClick={() => dismissDownloadTask(task.id)}
-                      className="p-0.5 text-blue-200 hover:text-white transition shrink-0"
+                      className="p-0.5 text-slate-400 hover:text-white transition shrink-0"
                       title="Dismiss"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -806,7 +853,7 @@ function MainContent() {
                           style={{ width: `${Math.max(8, task.percent)}%` }}
                         />
                       </div>
-                      <p className="text-[11px] text-blue-200 font-mono tabular-nums">
+                      <p className="text-[11px] text-slate-300 font-mono tabular-nums">
                         {task.percent}% {mbTotal ? `· ${mbDone} / ${mbTotal} MB` : task.receivedBytes > 0 ? `· ${mbDone} MB` : '· Preparing file...'}
                       </p>
                     </>

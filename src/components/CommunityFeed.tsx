@@ -44,16 +44,16 @@ export const CommunityFeed: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-blue-100 pb-5">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold text-blue-700 mb-1">
-            <MessageSquare className="w-4 h-4" />
+          <div className="flex items-center gap-2 text-xs font-bold text-blue-400 mb-1">
+            <MessageSquare className="w-4 h-4 text-amber-400" />
             <span>Community Song Picks</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B1F4D] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             Listener Reviews &amp; Favorites
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+          <p className="text-xs sm:text-sm text-slate-400 mt-1">
             Recommendations shared by worshippers across Choirs, Quartets, and Hymns.
           </p>
         </div>
@@ -61,7 +61,7 @@ export const CommunityFeed: React.FC = () => {
         <button
           type="button"
           onClick={() => setPickMovieOpen(true)}
-          className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0B1F4D] text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition-all shadow-sm min-h-[44px] self-start md:self-auto"
+          className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#050811] text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition-all shadow-md min-h-[44px] self-start md:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Recommend a Track</span>
@@ -75,10 +75,10 @@ export const CommunityFeed: React.FC = () => {
             key={genre}
             type="button"
             onClick={() => setSelectedGenreFilter(genre)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 min-h-[40px] ${
               selectedGenreFilter === genre
-                ? 'bg-[#0B1F4D] text-white shadow-sm'
-                : 'bg-white hover:bg-blue-50 text-[#0B1F4D] border border-blue-100'
+                ? 'bg-amber-400 text-[#050811] shadow-md shadow-amber-500/15'
+                : 'bg-[#0B1221] hover:bg-[#111C34] text-slate-200 border border-white/10'
             }`}
           >
             {genre}
@@ -88,16 +88,16 @@ export const CommunityFeed: React.FC = () => {
 
       {/* Recommendations Grid */}
       {filteredRecs.length === 0 ? (
-        <div className="text-center py-16 bg-white border border-blue-100 rounded-3xl p-8 space-y-3 shadow-sm">
-          <Music className="w-12 h-12 text-blue-300 mx-auto" />
-          <h3 className="text-base font-bold text-[#0B1F4D]">No recommendations in this category yet</h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+        <div className="text-center py-16 bg-[#0B1221] border border-white/[0.08] rounded-3xl p-8 space-y-3">
+          <Music className="w-12 h-12 text-blue-400/70 mx-auto" />
+          <h3 className="text-base font-bold text-white">No recommendations in this category yet</h3>
+          <p className="text-xs text-slate-400 max-w-sm mx-auto">
             Be the first to share your favorite Adventist hymn or choir performance with the community.
           </p>
           <button
             type="button"
             onClick={() => setPickMovieOpen(true)}
-            className="px-4 py-2.5 rounded-xl bg-amber-400 text-[#0B1F4D] text-xs font-extrabold mt-2 shadow-sm min-h-[44px]"
+            className="px-4 py-2.5 rounded-xl bg-amber-400 text-[#050811] text-xs font-extrabold mt-2 shadow-sm min-h-[44px]"
           >
             Write Recommendation
           </button>
@@ -112,31 +112,31 @@ export const CommunityFeed: React.FC = () => {
             return (
               <div
                 key={rec.id}
-                className="bg-white border border-blue-100 rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-blue-300 transition-all shadow-sm hover:shadow-md"
+                className="bg-[#0B1221] border border-white/[0.08] hover:border-blue-500/40 rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all shadow-lg shadow-black/30"
               >
-                <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-blue-50">
+                <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-white/[0.06]">
                   <div className="flex items-center gap-2.5 min-w-0">
                     {rec.userAvatar ? (
                       <img
                         src={rec.userAvatar}
                         alt={rec.userName}
                         referrerPolicy="no-referrer"
-                        className="w-8 h-8 rounded-full object-cover ring-1 ring-blue-100 shrink-0"
+                        className="w-8 h-8 rounded-full object-cover ring-1 ring-white/15 shrink-0"
                       />
                     ) : (
-                      <div className="w-8 h-8 rounded-full bg-[#0B1F4D] text-amber-400 flex items-center justify-center text-xs font-bold shrink-0">
+                      <div className="w-8 h-8 rounded-full bg-blue-700 text-amber-300 flex items-center justify-center text-xs font-bold shrink-0">
                         {rec.userName.charAt(0)}
                       </div>
                     )}
                     <div className="min-w-0">
-                      <h4 className="text-xs font-bold text-[#0B1F4D] truncate">{rec.userName}</h4>
-                      <p className="text-[11px] text-slate-500">
+                      <h4 className="text-xs font-bold text-white truncate">{rec.userName}</h4>
+                      <p className="text-[11px] text-slate-400">
                         {new Date(rec.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 text-[#0B1F4D] text-xs font-extrabold shrink-0">
+                  <div className="flex items-center gap-1 text-white text-xs font-extrabold shrink-0">
                     <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                     <span className="tabular-nums">{rec.rating.toFixed(1)}</span>
                   </div>
@@ -147,30 +147,30 @@ export const CommunityFeed: React.FC = () => {
                     src={rec.posterUrl || movie?.posterUrl || FALLBACK_ARTWORK}
                     alt={rec.movieTitle}
                     referrerPolicy="no-referrer"
-                    className="w-16 h-16 object-cover rounded-xl shrink-0 border border-blue-100"
+                    className="w-16 h-16 object-cover rounded-xl shrink-0 border border-white/10"
                   />
                   <div className="min-w-0 space-y-1">
-                    <span className="text-[11px] font-bold text-blue-700">
+                    <span className="text-[11px] font-bold text-blue-400">
                       {rec.genre || movie?.genre}
                     </span>
-                    <h3 className="text-sm font-bold text-[#0B1F4D] truncate">{rec.movieTitle}</h3>
-                    <blockquote className="text-xs text-slate-600 italic line-clamp-3 leading-relaxed">
+                    <h3 className="text-sm font-bold text-white truncate">{rec.movieTitle}</h3>
+                    <blockquote className="text-xs text-slate-300 italic line-clamp-3 leading-relaxed">
                       &ldquo;{rec.comment}&rdquo;
                     </blockquote>
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-blue-50 flex items-center justify-between text-xs">
+                <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs">
                   <button
                     type="button"
                     onClick={() => handleLike(rec.id)}
                     className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-colors ${
                       isLiked
-                        ? 'text-blue-700 bg-blue-50 font-bold'
-                        : 'text-slate-500 hover:text-[#0B1F4D] hover:bg-blue-50'
+                        ? 'text-amber-400 bg-amber-400/10 font-bold'
+                        : 'text-slate-400 hover:text-white hover:bg-white/[0.06]'
                     }`}
                   >
-                    <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-amber-400 text-amber-500' : ''}`} />
+                    <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-amber-400 text-amber-400' : ''}`} />
                     <span className="tabular-nums">{rec.likesCount}</span>
                   </button>
 
@@ -182,20 +182,20 @@ export const CommunityFeed: React.FC = () => {
                           onClick={() => toggleWatchlist(movie)}
                           className={`p-1.5 rounded-lg border transition-colors ${
                             inWl
-                              ? 'bg-amber-50 text-amber-600 border-amber-200'
-                              : 'bg-blue-50/60 hover:bg-blue-100 text-[#0B1F4D] border-blue-100'
+                              ? 'bg-amber-400/15 text-amber-400 border-amber-400/30'
+                              : 'bg-white/[0.05] hover:bg-white/[0.1] text-slate-300 border-white/10'
                           }`}
                           title={inWl ? 'Saved in Favorites' : 'Add to Favorites'}
                         >
-                          {inWl ? <Check className="w-3.5 h-3.5 text-amber-500" /> : <Bookmark className="w-3.5 h-3.5" />}
+                          {inWl ? <Check className="w-3.5 h-3.5 text-amber-400" /> : <Bookmark className="w-3.5 h-3.5" />}
                         </button>
 
                         <button
                           type="button"
                           onClick={() => openPlayer(movie)}
-                          className="px-3 py-1.5 rounded-lg bg-[#0B1F4D] hover:bg-blue-900 text-white font-bold flex items-center gap-1 transition-colors"
+                          className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#050811] font-extrabold flex items-center gap-1 transition-colors"
                         >
-                          <Play className="w-3 h-3 fill-amber-400 text-amber-400" />
+                          <Play className="w-3 h-3 fill-[#050811]" />
                           <span>Play</span>
                         </button>
                       </>
@@ -210,10 +210,10 @@ export const CommunityFeed: React.FC = () => {
 
       {/* Pick Song Modal */}
       {pickMovieOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0B1F4D]/75 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="relative w-full max-w-md bg-white border border-blue-100 rounded-3xl p-6 space-y-4 shadow-2xl">
-            <h3 className="text-base font-extrabold text-[#0B1F4D]">Select a song or hymn to recommend</h3>
-            <p className="text-xs text-slate-500">Choose from the Tumutendereze SDA Music catalog:</p>
+        <div className="fixed inset-0 z-50 bg-[#050811]/85 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="relative w-full max-w-md bg-[#0B1221] border border-white/15 rounded-3xl p-6 space-y-4 shadow-2xl">
+            <h3 className="text-base font-extrabold text-white">Select a song or hymn to recommend</h3>
+            <p className="text-xs text-slate-400">Choose from the Tumutendereze SDA Music catalog:</p>
 
             <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
               {movies.map((m) => (
@@ -224,7 +224,7 @@ export const CommunityFeed: React.FC = () => {
                     setPickMovieOpen(false);
                     openRecommend(m);
                   }}
-                  className="w-full text-left p-2.5 rounded-xl bg-blue-50/50 hover:bg-blue-100/70 border border-blue-100 flex items-center gap-3 transition-colors group"
+                  className="w-full text-left p-2.5 rounded-xl bg-[#070B14] hover:bg-[#111C34] border border-white/[0.08] flex items-center gap-3 transition-colors group"
                 >
                   <img
                     src={m.posterUrl || FALLBACK_ARTWORK}
@@ -233,10 +233,10 @@ export const CommunityFeed: React.FC = () => {
                     className="w-10 h-10 object-cover rounded-lg shrink-0"
                   />
                   <div className="min-w-0">
-                    <h4 className="text-xs font-bold text-[#0B1F4D] group-hover:text-blue-700 transition-colors truncate">
+                    <h4 className="text-xs font-bold text-white group-hover:text-amber-400 transition-colors truncate">
                       {m.title}
                     </h4>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-slate-400">
                       {m.genre} · {m.releaseYear}
                     </span>
                   </div>
@@ -247,7 +247,7 @@ export const CommunityFeed: React.FC = () => {
             <button
               type="button"
               onClick={() => setPickMovieOpen(false)}
-              className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-[#0B1F4D] text-xs font-bold rounded-xl min-h-[44px]"
+              className="w-full py-2.5 bg-white/[0.08] hover:bg-white/[0.14] text-white text-xs font-bold rounded-xl min-h-[44px]"
             >
               Cancel
             </button>

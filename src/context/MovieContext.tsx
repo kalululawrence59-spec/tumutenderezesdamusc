@@ -119,6 +119,8 @@ interface MovieContextType {
   isPlayerMinimized: boolean;
   playbackQueue: Movie[];
   queueLabel: string;
+  isShuffle: boolean;
+  repeatMode: 'off' | 'all' | 'one';
   selectedMovie: Movie | null;
   sharingMovie: Movie | null;
   recommendingMovie: Movie | null;
@@ -135,6 +137,9 @@ interface MovieContextType {
   closePlayer: () => void;
   playNextTrack: () => void;
   playPreviousTrack: () => void;
+  toggleShuffle: () => void;
+  cycleRepeatMode: () => void;
+  selectQueueTrack: (movie: Movie) => void;
   openDetail: (movie: Movie) => void;
   closeDetail: () => void;
   openShare: (movie: Movie) => void;
@@ -324,6 +329,8 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
   const [isPlayerMinimized, setIsPlayerMinimized] = useState<boolean>(false);
   const [playbackQueue, setPlaybackQueue] = useState<Movie[]>([]);
   const [queueLabel, setQueueLabel] = useState<string>('Worship Queue');
+  const [isShuffle, setIsShuffle] = useState<boolean>(false);
+  const [repeatMode, setRepeatMode] = useState<'off' | 'all' | 'one'>('all');
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
   const [sharingMovie, setSharingMovie] = useState<Movie | null>(null);
   const [recommendingMovie, setRecommendingMovie] = useState<Movie | null>(null);
@@ -841,21 +848,46 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
     setIsPlayerMinimized(false);
   }, []);
 
+  const toggleShuffle = useCallback(() => {
+    setIsShuffle((prev) => !prev);
+  }, []);
+
+  const cycleRepeatMode = useCallback(() => {
+    setRepeatMode((prev) => (prev === 'off' ? 'all' : prev === 'all' ? 'one' : 'off'));
+  }, []);
+
+  const selectQueueTrack = useCallback(
+    (movie: Movie) => {
+      setActiveMovie(movie);
+      recordWatchHistory(movie, 0, false);
+    },
+    [recordWatchHistory]
+  );
+
   const playNextTrack = useCallback(() => {
     setActiveMovie((current) => {
       if (!current) return null;
       const effectiveQueue =
         playbackQueue.length > 1 ? playbackQueue : movies.length > 0 ? movies : playbackQueue;
       if (effectiveQueue.length === 0) return current;
-      const currentIdx = effectiveQueue.findIndex((m) => m.id === current.id);
-      const nextIdx = currentIdx >= 0 ? (currentIdx + 1) % effectiveQueue.length : 0;
-      const nextMovie = effectiveQueue[nextIdx] || effectiveQueue[0];
+
+      let nextMovie: Movie | undefined;
+      if (isShuffle && effectiveQueue.length > 1) {
+        const candidates = effectiveQueue.filter((m) => m.id !== current.id);
+        const randomIndex = Math.floor(Math.random() * candidates.length);
+        nextMovie = candidates[randomIndex] || effectiveQueue[0];
+      } else {
+        const currentIdx = effectiveQueue.findIndex((m) => m.id === current.id);
+        const nextIdx = currentIdx >= 0 ? (currentIdx + 1) % effectiveQueue.length : 0;
+        nextMovie = effectiveQueue[nextIdx] || effectiveQueue[0];
+      }
+
       if (nextMovie) {
         recordWatchHistory(nextMovie, 0, false);
       }
       return nextMovie || current;
     });
-  }, [playbackQueue, movies, recordWatchHistory]);
+  }, [playbackQueue, movies, isShuffle, recordWatchHistory]);
 
   const playPreviousTrack = useCallback(() => {
     setActiveMovie((current) => {
@@ -1713,6 +1745,8 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
       isPlayerMinimized,
       playbackQueue,
       queueLabel,
+      isShuffle,
+      repeatMode,
       selectedMovie,
       sharingMovie,
       recommendingMovie,
@@ -1727,6 +1761,9 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
       closePlayer,
       playNextTrack,
       playPreviousTrack,
+      toggleShuffle,
+      cycleRepeatMode,
+      selectQueueTrack,
       openDetail: (movie) => setSelectedMovie(movie),
       closeDetail: () => setSelectedMovie(null),
       openShare: (movie) => setSharingMovie(movie),

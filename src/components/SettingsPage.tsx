@@ -91,17 +91,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
       {/* Header */}
       <div className="space-y-1">
-        <p className="text-xs font-bold text-blue-700 uppercase tracking-wider">Account & Preferences</p>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B1F4D] tracking-tight">
-          Settings & Ministry Tools
+        <p className="text-xs font-bold text-amber-400 uppercase tracking-wider">Account &amp; Preferences</p>
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+          Settings &amp; Ministry Tools
         </h1>
-        <p className="text-xs sm:text-sm text-slate-600">
+        <p className="text-xs sm:text-sm text-slate-400">
           Manage your sign-in session, Sabbath sunset location, saved favorites, and app options.
         </p>
       </div>
 
       {/* Account Card */}
-      <section className="bg-white rounded-2xl border border-blue-100 shadow-sm p-5 sm:p-6 space-y-4">
+      <section className="bg-[#0B1221] rounded-2xl border border-white/[0.08] shadow-lg shadow-black/30 p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             {userProfile?.photoURL ? (
@@ -109,18 +109,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 src={userProfile.photoURL}
                 alt={userProfile.displayName}
                 referrerPolicy="no-referrer"
-                className="w-12 h-12 rounded-full object-cover ring-2 ring-blue-100 shrink-0"
+                className="w-12 h-12 rounded-full object-cover ring-2 ring-amber-400/50 shrink-0"
               />
             ) : (
-              <div className="w-12 h-12 rounded-full bg-[#0B1F4D] text-amber-400 flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-full bg-blue-700/30 border border-blue-500/30 text-amber-400 flex items-center justify-center shrink-0">
                 <User className="w-5 h-5" />
               </div>
             )}
             <div className="min-w-0">
-              <h2 className="text-base font-bold text-[#0B1F4D] truncate">
+              <h2 className="text-base font-bold text-white truncate">
                 {userProfile ? userProfile.displayName : 'Guest Listener'}
               </h2>
-              <p className="text-xs text-slate-500 truncate">
+              <p className="text-xs text-slate-400 truncate">
                 {userProfile
                   ? `${userProfile.email} · ${userProfile.role === 'admin' ? 'Administrator' : 'Member'}`
                   : 'Sign in to sync your favorites & listening history across devices'}
@@ -132,7 +132,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <button
               type="button"
               onClick={() => signOut()}
-              className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-700 text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 min-h-[40px]"
+              className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-red-500/15 border border-white/10 text-slate-200 hover:text-red-300 text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 min-h-[40px]"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Sign Out</span>
@@ -141,9 +141,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
 
         {!userProfile && (
-          <div className="pt-3 border-t border-blue-50 space-y-3">
+          <div className="pt-3 border-t border-white/[0.07] space-y-3">
             {authError && (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-xs text-amber-200">
                 {authError}
               </div>
             )}
@@ -151,9 +151,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <button
                 type="button"
                 onClick={handleGoogleAuth}
-                className="px-4 py-2.5 rounded-xl bg-[#0B1F4D] hover:bg-blue-900 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors min-h-[44px]"
+                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors min-h-[44px]"
               >
-                <LogIn className="w-4 h-4 text-amber-400" />
+                <LogIn className="w-4 h-4 text-amber-300" />
                 <span>Continue with Google</span>
               </button>
 
@@ -164,11 +164,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
                   placeholder="Sign in with email address..."
-                  className="flex-1 min-w-0 bg-blue-50/50 border border-blue-200 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-[#0B1F4D] placeholder-slate-400 focus:outline-none focus:border-blue-600 min-h-[44px]"
+                  className="flex-1 min-w-0 bg-[#070B14] border border-white/15 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 min-h-[44px]"
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0B1F4D] font-bold text-xs sm:text-sm shrink-0 transition-colors min-h-[44px]"
+                  className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#050811] font-extrabold text-xs sm:text-sm shrink-0 transition-colors min-h-[44px]"
                 >
                   Sign In
                 </button>
@@ -178,33 +178,33 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         )}
 
         {/* Quick Listener Stats */}
-        <div className="grid grid-cols-3 gap-3 pt-3 border-t border-blue-50 text-center">
-          <div className="p-3 rounded-xl bg-blue-50/60">
-            <span className="block text-lg font-extrabold text-[#0B1F4D] tabular-nums">{movies.length}</span>
-            <span className="text-[11px] font-medium text-slate-600">Catalog Songs</span>
+        <div className="grid grid-cols-3 gap-3 pt-3 border-t border-white/[0.07] text-center">
+          <div className="p-3 rounded-xl bg-[#070B14] border border-white/[0.06]">
+            <span className="block text-lg font-extrabold text-white tabular-nums">{movies.length}</span>
+            <span className="text-[11px] font-medium text-slate-400">Catalog Songs</span>
           </div>
-          <div className="p-3 rounded-xl bg-blue-50/60">
-            <span className="block text-lg font-extrabold text-[#0B1F4D] tabular-nums">{watchlist.length}</span>
-            <span className="text-[11px] font-medium text-slate-600">Favorites</span>
+          <div className="p-3 rounded-xl bg-[#070B14] border border-white/[0.06]">
+            <span className="block text-lg font-extrabold text-amber-400 tabular-nums">{watchlist.length}</span>
+            <span className="text-[11px] font-medium text-slate-400">Favorites</span>
           </div>
-          <div className="p-3 rounded-xl bg-blue-50/60">
-            <span className="block text-lg font-extrabold text-[#0B1F4D] tabular-nums">{watchHistory.length}</span>
-            <span className="text-[11px] font-medium text-slate-600">Played Tracks</span>
+          <div className="p-3 rounded-xl bg-[#070B14] border border-white/[0.06]">
+            <span className="block text-lg font-extrabold text-blue-400 tabular-nums">{watchHistory.length}</span>
+            <span className="text-[11px] font-medium text-slate-400">Played Tracks</span>
           </div>
         </div>
       </section>
 
       {/* Admin Studio Shortcuts (Strictly Admin Only) */}
       {isAdmin && (
-        <section className="bg-gradient-to-br from-[#0B1F4D] to-[#17367D] text-white rounded-2xl shadow-md p-5 sm:p-6 space-y-4">
+        <section className="bg-gradient-to-br from-[#0F1E42] via-[#13295A] to-[#0B1221] border border-blue-500/30 text-white rounded-2xl shadow-lg p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-amber-400 text-[#0B1F4D] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-amber-400 text-[#050811] flex items-center justify-center">
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
                 <h2 className="text-base font-bold">Administrator Console</h2>
-                <p className="text-xs text-blue-200">Manage catalog uploads, analytics, database, and sponsors</p>
+                <p className="text-xs text-slate-300">Manage catalog uploads, analytics, database, and sponsors</p>
               </div>
             </div>
           </div>
@@ -213,23 +213,23 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <button
               type="button"
               onClick={() => onOpenAdmin('content')}
-              className="p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left space-y-1.5 transition-colors min-h-[44px]"
+              className="p-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-left space-y-1.5 transition-colors min-h-[44px]"
             >
               <Upload className="w-4 h-4 text-amber-400" />
-              <span className="block text-xs font-bold">Upload & Catalog</span>
+              <span className="block text-xs font-bold">Upload &amp; Catalog</span>
             </button>
             <button
               type="button"
               onClick={() => onOpenAdmin('analytics')}
-              className="p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left space-y-1.5 transition-colors min-h-[44px]"
+              className="p-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-left space-y-1.5 transition-colors min-h-[44px]"
             >
               <BarChart3 className="w-4 h-4 text-amber-400" />
-              <span className="block text-xs font-bold">Analytics & Stats</span>
+              <span className="block text-xs font-bold">Analytics &amp; Stats</span>
             </button>
             <button
               type="button"
               onClick={() => onOpenAdmin('database')}
-              className="p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left space-y-1.5 transition-colors min-h-[44px]"
+              className="p-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-left space-y-1.5 transition-colors min-h-[44px]"
             >
               <Database className="w-4 h-4 text-amber-400" />
               <span className="block text-xs font-bold">Firestore DB</span>
@@ -237,29 +237,29 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <button
               type="button"
               onClick={() => onOpenAdmin('ads')}
-              className="p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left space-y-1.5 transition-colors min-h-[44px]"
+              className="p-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-left space-y-1.5 transition-colors min-h-[44px]"
             >
               <Megaphone className="w-4 h-4 text-amber-400" />
-              <span className="block text-xs font-bold">AdSense & Ads</span>
+              <span className="block text-xs font-bold">AdSense &amp; Ads</span>
             </button>
           </div>
         </section>
       )}
 
       {/* Sabbath Location Preference */}
-      <section className="bg-white rounded-2xl border border-blue-100 shadow-sm p-5 sm:p-6 space-y-3">
+      <section className="bg-[#0B1221] rounded-2xl border border-white/[0.08] shadow-lg shadow-black/25 p-5 sm:p-6 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-blue-600/20 border border-blue-500/25 text-amber-400 flex items-center justify-center">
               <MapPin className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm sm:text-base font-bold text-[#0B1F4D]">Sabbath Sunset City</h2>
-              <p className="text-xs text-slate-500">Used for weekly Uganda Sabbath sunset times</p>
+              <h2 className="text-sm sm:text-base font-bold text-white">Sabbath Sunset City</h2>
+              <p className="text-xs text-slate-400">Used for weekly Uganda Sabbath sunset times</p>
             </div>
           </div>
           {citySaved && (
-            <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1">
+            <span className="text-xs font-semibold text-emerald-400 flex items-center gap-1">
               <Check className="w-3.5 h-3.5" /> Saved
             </span>
           )}
@@ -269,7 +269,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           value={selectedCityId}
           onChange={(e) => handleCitySelect(e.target.value)}
           aria-label="Select Sabbath sunset city"
-          className="w-full bg-blue-50/50 border border-blue-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#0B1F4D] focus:outline-none focus:border-blue-600 min-h-[44px]"
+          className="w-full bg-[#070B14] border border-white/15 rounded-xl px-3.5 py-2.5 text-sm font-medium text-white focus:outline-none focus:border-blue-500 min-h-[44px] cursor-pointer"
         >
           {UGANDA_CITIES.map((city) => (
             <option key={city.id} value={city.id}>
@@ -280,115 +280,115 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       </section>
 
       {/* Quick Destinations */}
-      <section className="bg-white rounded-2xl border border-blue-100 shadow-sm divide-y divide-blue-50 overflow-hidden">
+      <section className="bg-[#0B1221] rounded-2xl border border-white/[0.08] shadow-lg shadow-black/25 divide-y divide-white/[0.06] overflow-hidden">
         <button
           type="button"
           onClick={() => onNavigateTab('foryou')}
-          className="w-full px-5 py-3.5 flex items-center justify-between hover:bg-blue-50/60 transition-colors text-left min-h-[52px]"
+          className="w-full px-5 py-3.5 flex items-center justify-between hover:bg-white/[0.04] transition-colors text-left min-h-[54px]"
         >
           <div className="flex items-center gap-3">
-            <Sparkles className="w-4 h-4 text-blue-700" />
+            <Sparkles className="w-4 h-4 text-amber-400" />
             <div>
-              <p className="text-sm font-semibold text-[#0B1F4D]">Personalized &ldquo;For You&rdquo; Mixes</p>
-              <p className="text-xs text-slate-500">Tailored recommendations &amp; listening history</p>
+              <p className="text-sm font-semibold text-white">Personalized &ldquo;For You&rdquo; Mixes</p>
+              <p className="text-xs text-slate-400">Tailored recommendations &amp; listening history</p>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-400" />
+          <ChevronRight className="w-4 h-4 text-slate-500" />
         </button>
 
         <button
           type="button"
           onClick={() => onNavigateTab('community')}
-          className="w-full px-5 py-3.5 flex items-center justify-between hover:bg-blue-50/60 transition-colors text-left min-h-[52px]"
+          className="w-full px-5 py-3.5 flex items-center justify-between hover:bg-white/[0.04] transition-colors text-left min-h-[54px]"
         >
           <div className="flex items-center gap-3">
-            <Share2 className="w-4 h-4 text-blue-700" />
+            <Share2 className="w-4 h-4 text-blue-400" />
             <div>
-              <p className="text-sm font-semibold text-[#0B1F4D]">Community Song Picks</p>
-              <p className="text-xs text-slate-500">Listener reviews &amp; choir recommendations</p>
+              <p className="text-sm font-semibold text-white">Community Song Picks</p>
+              <p className="text-xs text-slate-400">Listener reviews &amp; choir recommendations</p>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-400" />
+          <ChevronRight className="w-4 h-4 text-slate-500" />
         </button>
 
         <button
           type="button"
           onClick={() => onNavigateTab('genres')}
-          className="w-full px-5 py-3.5 flex items-center justify-between hover:bg-blue-50/60 transition-colors text-left min-h-[52px]"
+          className="w-full px-5 py-3.5 flex items-center justify-between hover:bg-white/[0.04] transition-colors text-left min-h-[54px]"
         >
           <div className="flex items-center gap-3">
-            <Music className="w-4 h-4 text-blue-700" />
+            <Music className="w-4 h-4 text-blue-400" />
             <div>
-              <p className="text-sm font-semibold text-[#0B1F4D]">Browse All Sacred Categories</p>
-              <p className="text-xs text-slate-500">SDA Choirs, Quartets, Hymns &amp; Youth Praise</p>
+              <p className="text-sm font-semibold text-white">Browse All Sacred Categories</p>
+              <p className="text-xs text-slate-400">SDA Choirs, Quartets, Hymns &amp; Youth Praise</p>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-400" />
+          <ChevronRight className="w-4 h-4 text-slate-500" />
         </button>
 
         <button
           type="button"
           onClick={() => onNavigateTab('watchlist')}
-          className="w-full px-5 py-3.5 flex items-center justify-between hover:bg-blue-50/60 transition-colors text-left min-h-[52px]"
+          className="w-full px-5 py-3.5 flex items-center justify-between hover:bg-white/[0.04] transition-colors text-left min-h-[54px]"
         >
           <div className="flex items-center gap-3">
-            <Heart className="w-4 h-4 text-amber-500" />
+            <Heart className="w-4 h-4 text-amber-400" />
             <div>
-              <p className="text-sm font-semibold text-[#0B1F4D]">Saved Favorites &amp; Playlist</p>
-              <p className="text-xs text-slate-500">{watchlist.length} tracks saved</p>
+              <p className="text-sm font-semibold text-white">Saved Favorites &amp; Playlist</p>
+              <p className="text-xs text-slate-400 tabular-nums">{watchlist.length} tracks saved</p>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-400" />
+          <ChevronRight className="w-4 h-4 text-slate-500" />
         </button>
 
         <button
           type="button"
           onClick={onOpenWebsiteModal}
-          className="w-full px-5 py-3.5 flex items-center justify-between hover:bg-blue-50/60 transition-colors text-left min-h-[52px]"
+          className="w-full px-5 py-3.5 flex items-center justify-between hover:bg-white/[0.04] transition-colors text-left min-h-[54px]"
         >
           <div className="flex items-center gap-3">
-            <Globe className="w-4 h-4 text-blue-700" />
+            <Globe className="w-4 h-4 text-blue-400" />
             <div>
-              <p className="text-sm font-semibold text-[#0B1F4D]">Install App &amp; Share Website</p>
-              <p className="text-xs text-slate-500">Add Tumutendereze SDA Music to your home screen</p>
+              <p className="text-sm font-semibold text-white">Install App &amp; Share Website</p>
+              <p className="text-xs text-slate-400">Add Tumutendereze SDA Music to your home screen</p>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-400" />
+          <ChevronRight className="w-4 h-4 text-slate-500" />
         </button>
       </section>
 
       {/* About & Legal Links */}
-      <section className="bg-white rounded-2xl border border-blue-100 shadow-sm p-4 sm:p-5 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold text-[#0B1F4D] uppercase tracking-wider">
-          <FileText className="w-3.5 h-3.5 text-blue-700" />
+      <section className="bg-[#0B1221] rounded-2xl border border-white/[0.08] shadow-lg shadow-black/25 p-4 sm:p-5 space-y-3">
+        <div className="flex items-center gap-2 text-xs font-bold text-slate-300 uppercase tracking-wider">
+          <FileText className="w-3.5 h-3.5 text-amber-400" />
           <span>Ministry &amp; Legal Information</span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <button
             type="button"
             onClick={() => onOpenLegal('about')}
-            className="px-3 py-2.5 rounded-xl bg-blue-50/60 hover:bg-blue-100/70 text-xs font-semibold text-[#0B1F4D] text-center transition-colors min-h-[44px]"
+            className="px-3 py-2.5 rounded-xl bg-[#070B14] hover:bg-white/[0.06] border border-white/[0.07] text-xs font-semibold text-slate-200 text-center transition-colors min-h-[44px]"
           >
             About Us
           </button>
           <button
             type="button"
             onClick={() => onOpenLegal('privacy')}
-            className="px-3 py-2.5 rounded-xl bg-blue-50/60 hover:bg-blue-100/70 text-xs font-semibold text-[#0B1F4D] text-center transition-colors min-h-[44px]"
+            className="px-3 py-2.5 rounded-xl bg-[#070B14] hover:bg-white/[0.06] border border-white/[0.07] text-xs font-semibold text-slate-200 text-center transition-colors min-h-[44px]"
           >
             Privacy Policy
           </button>
           <button
             type="button"
             onClick={() => onOpenLegal('terms')}
-            className="px-3 py-2.5 rounded-xl bg-blue-50/60 hover:bg-blue-100/70 text-xs font-semibold text-[#0B1F4D] text-center transition-colors min-h-[44px]"
+            className="px-3 py-2.5 rounded-xl bg-[#070B14] hover:bg-white/[0.06] border border-white/[0.07] text-xs font-semibold text-slate-200 text-center transition-colors min-h-[44px]"
           >
             Terms of Service
           </button>
           <button
             type="button"
             onClick={() => onOpenLegal('contact')}
-            className="px-3 py-2.5 rounded-xl bg-blue-50/60 hover:bg-blue-100/70 text-xs font-semibold text-[#0B1F4D] text-center transition-colors min-h-[44px]"
+            className="px-3 py-2.5 rounded-xl bg-[#070B14] hover:bg-white/[0.06] border border-white/[0.07] text-xs font-semibold text-slate-200 text-center transition-colors min-h-[44px]"
           >
             Ministry Desk
           </button>

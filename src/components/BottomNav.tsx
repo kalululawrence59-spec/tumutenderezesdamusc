@@ -37,7 +37,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ currentTab, onSelectTab })
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-white/95 backdrop-blur-md border-t border-blue-100 shadow-[0_-4px_20px_rgba(11,31,77,0.08)] pb-safe"
+      className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-[#070B14]/95 backdrop-blur-xl border-t border-white/10 shadow-[0_-8px_28px_rgba(0,0,0,0.65)] pb-safe"
     >
       <div className="grid grid-cols-5 items-center h-14 max-w-lg mx-auto px-1">
         {items.map((item) => {
@@ -54,25 +54,25 @@ export const BottomNav: React.FC<BottomNavProps> = ({ currentTab, onSelectTab })
               aria-current={isActive ? 'page' : undefined}
               className={`relative flex flex-col items-center justify-center min-h-[44px] py-1 px-1 rounded-xl transition-colors cursor-pointer ${
                 isActive
-                  ? 'text-[#0B1F4D]'
-                  : 'text-slate-500 hover:text-blue-700'
+                  ? 'text-white'
+                  : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <div className="relative flex items-center justify-center">
                 <Icon
                   className={`w-5 h-5 transition-transform duration-150 ${
-                    isActive ? 'text-blue-700 scale-105' : 'text-slate-500'
+                    isActive ? 'text-amber-400 scale-105' : 'text-slate-400'
                   }`}
                 />
                 {typeof item.badge === 'number' && item.badge > 0 && (
-                  <span className="absolute -top-1 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-amber-400 text-[#0B1F4D] text-[9px] font-extrabold flex items-center justify-center leading-none tabular-nums">
+                  <span className="absolute -top-1 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-amber-400 text-[#050811] text-[9px] font-extrabold flex items-center justify-center leading-none tabular-nums">
                     {item.badge > 99 ? '99+' : item.badge}
                   </span>
                 )}
               </div>
               <span
                 className={`text-[10px] leading-none mt-1 whitespace-nowrap ${
-                  isActive ? 'font-bold text-[#0B1F4D]' : 'font-medium text-slate-500'
+                  isActive ? 'font-bold text-amber-400' : 'font-medium text-slate-400'
                 }`}
               >
                 {item.label}

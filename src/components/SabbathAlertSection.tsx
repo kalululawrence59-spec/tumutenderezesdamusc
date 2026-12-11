@@ -257,7 +257,7 @@ export const SabbathAlertSection: React.FC = () => {
       className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2"
     >
       <div
-        className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#0B1F4D] via-[#132E6B] to-[#0B1F4D] border border-blue-200/30 shadow-md p-5 sm:p-7 text-white"
+        className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#0B1221] via-[#0F1E42] to-[#080F21] border border-white/10 shadow-xl shadow-black/40 p-5 sm:p-7 text-white"
       >
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
           {/* Left Column */}
