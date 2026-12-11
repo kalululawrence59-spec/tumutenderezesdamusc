@@ -14,9 +14,7 @@ import {
 import { useMovies } from '../context/MovieContext';
 import { RecommendedMovieCard } from './RecommendedMovieCard';
 import { GenreType } from '../types';
-import { sdaHymnalCover } from '../assets/mediaAssets';
-
-const FALLBACK_ARTWORK = sdaHymnalCover;
+import { ArtworkImage } from './ArtworkImage';
 
 interface ForYouSectionProps {
   embedded?: boolean;
@@ -24,6 +22,7 @@ interface ForYouSectionProps {
 
 export const ForYouSection: React.FC<ForYouSectionProps> = ({ embedded = false }) => {
   const {
+    movies,
     recommendationResults,
     watchHistory,
     watchlist,
@@ -137,10 +136,11 @@ export const ForYouSection: React.FC<ForYouSectionProps> = ({ embedded = false }
                 className="group bg-[#0B1221] hover:bg-[#111C34] border border-white/[0.08] hover:border-blue-500/40 rounded-2xl p-3 flex gap-3 items-center transition-all shadow-md cursor-pointer"
               >
                 <div className="relative w-20 aspect-video rounded-xl overflow-hidden bg-[#070B14] shrink-0">
-                  <img
-                    src={movie.backdropUrl || movie.posterUrl || FALLBACK_ARTWORK}
+                  <ArtworkImage
+                    src={movie.posterUrl}
+                    backdropSrc={movie.backdropUrl}
+                    coverStoragePath={movie.coverStoragePath}
                     alt={movie.title}
-                    referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-0 bg-[#050811]/40 flex items-center justify-center">
@@ -302,36 +302,51 @@ export const ForYouSection: React.FC<ForYouSectionProps> = ({ embedded = false }
                   No listening history recorded yet. Play any song or hymn to start!
                 </div>
               ) : (
-                watchHistory.map((item) => (
-                  <div
-                    key={item.id}
-                    className="p-2.5 rounded-xl bg-[#070B14] border border-white/[0.08] flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={item.posterUrl || FALLBACK_ARTWORK}
-                        alt={item.movieTitle}
-                        referrerPolicy="no-referrer"
-                        className="w-10 h-10 object-cover rounded-lg shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-white truncate">{item.movieTitle}</h4>
-                        <p className="text-[11px] text-slate-400">
-                          {item.genre} · {new Date(item.watchedAt).toLocaleDateString()}
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => removeFromWatchHistory(item.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-                      title="Remove from history"
+                watchHistory.map((item) => {
+                  const liveTrack = movies.find((m) => m.id === item.movieId);
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => {
+                        if (liveTrack) {
+                          setShowHistoryModal(false);
+                          openPlayer(liveTrack);
+                        }
+                      }}
+                      className={`p-2.5 rounded-xl bg-[#070B14] border border-white/[0.08] flex items-center justify-between gap-3 ${
+                        liveTrack ? 'hover:bg-[#0D162B] cursor-pointer transition-colors' : ''
+                      }`}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))
+                      <div className="flex items-center gap-3 min-w-0">
+                        <ArtworkImage
+                          src={liveTrack?.posterUrl || item.posterUrl}
+                          backdropSrc={liveTrack?.backdropUrl}
+                          coverStoragePath={liveTrack?.coverStoragePath}
+                          alt={liveTrack?.title || item.movieTitle}
+                          className="w-10 h-10 object-cover rounded-lg shrink-0 border border-white/10"
+                        />
+                        <div className="min-w-0">
+                          <h4 className="text-xs font-bold text-white truncate">{liveTrack?.title || item.movieTitle}</h4>
+                          <p className="text-[11px] text-slate-400">
+                            {liveTrack?.artistOrChoir || item.genre} · {new Date(item.watchedAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeFromWatchHistory(item.id);
+                        }}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                        title="Remove from history"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })
               )}
             </div>
 

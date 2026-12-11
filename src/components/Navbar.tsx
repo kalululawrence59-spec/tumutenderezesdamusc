@@ -27,7 +27,7 @@ import { useMovies } from '../context/MovieContext';
 import { GenreType, Movie } from '../types';
 import { WebsiteLaunchModal } from './WebsiteLaunchModal';
 import { MainAppTab } from './BottomNav';
-import { sdaHymnalCover } from '../assets/mediaAssets';
+import { ArtworkImage } from './ArtworkImage';
 
 interface NavbarProps {
   currentTab: MainAppTab;
@@ -295,10 +295,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                           className="w-full px-3.5 py-2.5 flex items-center gap-3 hover:bg-white/[0.06] text-left transition-colors group cursor-pointer"
                         >
                           <div className="relative w-11 h-11 rounded-lg overflow-hidden bg-[#0F1A33] border border-white/10 shrink-0">
-                            <img
-                              src={song.posterUrl || song.backdropUrl || sdaHymnalCover}
+                            <ArtworkImage
+                              src={song.posterUrl}
+                              backdropSrc={song.backdropUrl}
+                              coverStoragePath={song.coverStoragePath}
                               alt={song.title}
-                              referrerPolicy="no-referrer"
                               className="w-full h-full object-cover"
                             />
                             <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
@@ -657,10 +658,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                         onClick={() => handlePlayFromSearch(song)}
                         className="w-full px-3 py-2.5 flex items-center gap-2.5 text-left hover:bg-white/[0.06]"
                       >
-                        <img
-                          src={song.posterUrl || song.backdropUrl || sdaHymnalCover}
+                        <ArtworkImage
+                          src={song.posterUrl}
+                          backdropSrc={song.backdropUrl}
+                          coverStoragePath={song.coverStoragePath}
                           alt={song.title}
-                          referrerPolicy="no-referrer"
                           className="w-10 h-10 rounded-lg object-cover shrink-0 border border-white/10"
                         />
                         <div className="flex-1 min-w-0">

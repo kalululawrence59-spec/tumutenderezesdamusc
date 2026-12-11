@@ -230,6 +230,10 @@
           "type": "number",
           "description": "Cached rating"
         },
+        "durationMinutes": {
+          "type": "number",
+          "description": "Cached track duration in minutes"
+        },
         "createdAt": {
           "type": "string",
           "description": "Timestamp when added",
@@ -278,10 +282,15 @@
           "description": "Poster URL of the film",
           "maxLength": 1000
         },
+        "genre": {
+          "type": "string",
+          "description": "Category/genre of the recommended track",
+          "maxLength": 64
+        },
         "comment": {
           "type": "string",
           "description": "Viewer review or personalized recommendation note",
-          "minLength": 5,
+          "minLength": 2,
           "maxLength": 1000
         },
         "rating": {
@@ -291,6 +300,13 @@
         "likesCount": {
           "type": "number",
           "description": "Number of community likes"
+        },
+        "likedBy": {
+          "type": "array",
+          "description": "List of user IDs who liked this recommendation",
+          "items": {
+            "type": "string"
+          }
         },
         "createdAt": {
           "type": "string",
@@ -476,6 +492,30 @@
         }
       },
       "required": ["index", "size", "data"]
+    },
+    "SiteSetting": {
+      "title": "SiteSetting",
+      "description": "Global platform appearance, ad configuration, and analytics counters",
+      "type": "object",
+      "properties": {
+        "backgroundUrl": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "opacity": {
+          "type": "number"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "stats": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      }
     }
   },
   "firestore": {
@@ -510,6 +550,10 @@
     "/media_blobs/{blobId}/chunks/{chunkId}": {
       "schema": { "$ref": "#/entities/MediaBlobChunk" },
       "description": "Sequential binary chunks belonging to a media blob"
+    },
+    "/site_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSetting" },
+      "description": "Site-wide background and advertising settings"
     }
   }
 }

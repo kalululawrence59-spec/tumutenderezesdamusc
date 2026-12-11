@@ -7,6 +7,7 @@ import {
   deleteDoc, 
   updateDoc, 
   increment,
+  getDoc,
   getDocs,
   query,
   orderBy 
@@ -249,6 +250,170 @@ function writeDeletedMovieIds(ids: Set<string>): void {
   }
 }
 
+const ALLOWED_MOVIE_GENRES = new Set<string>([
+  'SDA Choirs',
+  'Quartets & Acapella',
+  'Choirs & Choral',
+  'Acapella & Quartets',
+  'Hymns & Vespers',
+  'Youth Praise',
+  'Youth & Praise',
+  'Instrumental Worship',
+  'Sermon Melodies',
+  'Action',
+  'Comedy',
+  'Horror',
+  'Sci-Fi',
+  'Drama',
+  'Thriller'
+]);
+
+const ALLOWED_MOVIE_KEYS = new Set<string>([
+  'id', 'title', 'artistOrChoir', 'album', 'description', 'genre', 'category',
+  'hymnNumber', 'lyrics', 'releaseYear', 'durationMinutes', 'maturityRating',
+  'posterUrl', 'backdropUrl', 'videoUrl', 'audioUrl', 'mediaType', 'trailerUrl',
+  'cast', 'director', 'isFeatured', 'rating', 'uploadedBy', 'createdAt', 'updatedAt',
+  'viewsCount', 'playsCount', 'sourceFileName', 'storagePath', 'coverStoragePath',
+  'mimeType', 'fileSize', 'isDraft', 'allowDownload', 'isSabbathSpecial'
+]);
+
+function clampFirestoreString(val: unknown, maxLen: number): string | undefined {
+  if (val === undefined || val === null) return undefined;
+  const s = String(val).trim();
+  if (!s) return undefined;
+  return s.length > maxLen ? s.slice(0, maxLen) : s;
+}
+
+function clampFirestoreImageUrl(val: unknown, coverStoragePath?: unknown): string | undefined {
+  const normalizedCover = typeof coverStoragePath === 'string' ? normalizeMediaImageUrl(coverStoragePath) : '';
+  if (typeof val === 'string') {
+    const clean = normalizeMediaImageUrl(val);
+    if (clean && clean.length <= 2000 && !clean.startsWith('blob:')) {
+      return clean;
+    }
+  }
+  if (normalizedCover && normalizedCover.length <= 2000 && !normalizedCover.startsWith('blob:')) {
+    return normalizedCover;
+  }
+  return undefined;
+}
+
+/**
+ * Prepares a Movie payload so every field strictly satisfies firebase-blueprint.json
+ * and firestore.rules (`isValidMovie`) before any Firestore create or update.
+ */
+function prepareMovieDocForFirestore(
+  rawMovie: Partial<Movie> & { id?: string },
+  fallbackOwnerUid?: string | null,
+  forceOwnerOnCreate: boolean = false
+): Record<string, any> {
+  const title = clampFirestoreString(rawMovie.title, 120) || 'Untitled Sacred Track';
+  const description =
+    clampFirestoreString(rawMovie.description, 2000) ||
+    `${title} – Seventh-day Adventist sacred praise and worship music.`;
+  const rawGenre = clampFirestoreString(rawMovie.genre, 64) || 'SDA Choirs';
+  const genre = ALLOWED_MOVIE_GENRES.has(rawGenre) ? rawGenre : 'SDA Choirs';
+
+  const rawVideoUrl =
+    clampFirestoreString(rawMovie.videoUrl, 2000) ||
+    clampFirestoreString(rawMovie.audioUrl, 2000) ||
+    '';
+
+  const rawOwner = clampFirestoreString(rawMovie.uploadedBy, 128);
+  const safeFallbackOwner = clampFirestoreString(fallbackOwnerUid, 128) || 'admin';
+  const uploadedBy =
+    forceOwnerOnCreate
+      ? (rawOwner === 'system-admin' || rawOwner === 'admin' || (safeFallbackOwner && rawOwner === safeFallbackOwner)
+          ? rawOwner
+          : safeFallbackOwner)
+      : (!rawOwner || rawOwner.includes('@') ? safeFallbackOwner : rawOwner);
+
+  const safePoster =
+    clampFirestoreImageUrl(rawMovie.posterUrl, rawMovie.coverStoragePath) || sdaHymnalCover;
+  const safeBackdrop =
+    clampFirestoreImageUrl(rawMovie.backdropUrl, rawMovie.coverStoragePath) || safePoster;
+
+  const candidate: Record<string, any> = {
+    ...(rawMovie.id ? { id: clampFirestoreString(rawMovie.id, 64) } : {}),
+    title,
+    description,
+    genre,
+    videoUrl: rawVideoUrl,
+    uploadedBy,
+    posterUrl: safePoster,
+    backdropUrl: safeBackdrop
+  };
+
+  const strFields: Array<[keyof Movie, number]> = [
+    ['category', 64],
+    ['artistOrChoir', 160],
+    ['album', 160],
+    ['hymnNumber', 30],
+    ['lyrics', 10000],
+    ['audioUrl', 2000],
+    ['trailerUrl', 2000],
+    ['storagePath', 500],
+    ['coverStoragePath', 500],
+    ['mimeType', 120],
+    ['maturityRating', 24],
+    ['cast', 300],
+    ['director', 120],
+    ['sourceFileName', 255],
+    ['createdAt', 64],
+    ['updatedAt', 64]
+  ];
+
+  for (const [key, maxLen] of strFields) {
+    const val = rawMovie[key];
+    if (val !== undefined && val !== null) {
+      const str = String(val).trim();
+      if (str.length > 0 && !(key === 'audioUrl' && str.startsWith('blob:')) && !(key === 'trailerUrl' && str.startsWith('blob:'))) {
+        candidate[key] = str.length > maxLen ? str.slice(0, maxLen) : str;
+      }
+    }
+  }
+
+  if (rawMovie.mediaType === 'audio' || rawMovie.mediaType === 'video') {
+    candidate.mediaType = rawMovie.mediaType;
+  }
+
+  const numFields: Array<keyof Movie> = [
+    'fileSize',
+    'releaseYear',
+    'durationMinutes',
+    'rating',
+    'playsCount',
+    'viewsCount'
+  ];
+  for (const key of numFields) {
+    const num = Number(rawMovie[key]);
+    if (rawMovie[key] !== undefined && rawMovie[key] !== null && Number.isFinite(num)) {
+      candidate[key] = num;
+    }
+  }
+
+  const boolFields: Array<keyof Movie> = [
+    'isFeatured',
+    'isDraft',
+    'allowDownload',
+    'isSabbathSpecial'
+  ];
+  for (const key of boolFields) {
+    if (typeof rawMovie[key] === 'boolean') {
+      candidate[key] = rawMovie[key];
+    }
+  }
+
+  // Strip any unexpected keys just in case
+  for (const key of Object.keys(candidate)) {
+    if (!ALLOWED_MOVIE_KEYS.has(key) || candidate[key] === undefined || candidate[key] === null) {
+      delete candidate[key];
+    }
+  }
+
+  return sanitizeFirestoreData(candidate);
+}
+
 function normalizeCatalogMovie(raw: Movie, docId: string): Movie | null {
   if (
     LEGACY_SEED_IDS.has(docId) ||
@@ -272,7 +437,8 @@ function normalizeCatalogMovie(raw: Movie, docId: string): Movie | null {
       : undefined;
   const normalizedPoster =
     normalizeMediaImageUrl(raw.posterUrl) ||
-    (raw.coverStoragePath?.startsWith('cloud://media_blobs/') ? normalizeMediaImageUrl(raw.coverStoragePath) : '') ||
+    (raw.coverStoragePath ? normalizeMediaImageUrl(raw.coverStoragePath) : '') ||
+    normalizeMediaImageUrl(raw.backdropUrl) ||
     sdaHymnalCover;
   const normalizedBackdrop = normalizeMediaImageUrl(raw.backdropUrl) || normalizedPoster;
   const inferredMediaType =
@@ -992,7 +1158,7 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
       throw new Error('Forbidden: Only administrators can upload videos.');
     }
     const id = `movie-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
-    const cleanPoster = normalizeMediaImageUrl(movieData.posterUrl) || sdaHymnalCover;
+    const cleanPoster = normalizeMediaImageUrl(movieData.posterUrl) || normalizeMediaImageUrl(movieData.coverStoragePath) || sdaHymnalCover;
     const cleanBackdrop = normalizeMediaImageUrl(movieData.backdropUrl) || cleanPoster;
     const fullMovie: Movie = {
       ...movieData,
@@ -1005,19 +1171,20 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString()
     };
 
-    // Sanitize to eliminate any undefined fields (like sourceFileName, trailerUrl, etc.)
     const sanitizedMovie = sanitizeFirestoreData(fullMovie);
 
     setAllMovies(prev => [sanitizedMovie, ...prev]);
     await persistCatalogMovieToServer(sanitizedMovie);
 
-    if (isFirestoreWriteQuotaExhausted()) {
+    if (!authenticatedUserId || isFirestoreWriteQuotaExhausted()) {
       return id;
     }
 
+    const firestoreMovie = prepareMovieDocForFirestore(sanitizedMovie, authenticatedUserId, true);
+
     try {
       const movieRef = doc(db, 'movies', id);
-      await executeFirestoreWrite(`movies/${id}`, () => setDoc(movieRef, sanitizedMovie));
+      await executeFirestoreWrite(`movies/${id}`, () => setDoc(movieRef, firestoreMovie));
     } catch (err) {
       if (isQuotaExceededError(err)) {
         markFirestoreWriteQuotaExhausted(err);
@@ -1043,42 +1210,76 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
 
     const sanitizedUpdates = sanitizeFirestoreData(normalizedUpdates);
     const updatedTimestamp = new Date().toISOString();
-    let mergedUpdatedMovie: Movie | null = null;
-
-    setAllMovies(prev => prev.map(m => {
-      if (m.id !== id) return m;
-      mergedUpdatedMovie = { ...m, ...sanitizedUpdates, updatedAt: updatedTimestamp };
-      return mergedUpdatedMovie;
-    }));
 
     const existingFallback =
-      mergedUpdatedMovie ||
+      allMovies.find((m) => m.id === id) ||
       serverMoviesRef.current.find((m) => m.id === id) ||
       readLocalCatalogMovies().find((m) => m.id === id) ||
-      firestoreMoviesRef.current.find((m) => m.id === id);
+      firestoreMoviesRef.current.find((m) => m.id === id) ||
+      null;
 
-    if (existingFallback) {
-      await persistCatalogMovieToServer({
-        ...existingFallback,
-        ...sanitizedUpdates,
-        updatedAt: updatedTimestamp
-      });
+    const mergedUpdatedMovie: Movie | null = existingFallback
+      ? {
+          ...existingFallback,
+          ...sanitizedUpdates,
+          id,
+          updatedAt: updatedTimestamp
+        }
+      : null;
+
+    setAllMovies(prev =>
+      prev.map(m => (m.id === id ? { ...m, ...sanitizedUpdates, updatedAt: updatedTimestamp } : m))
+    );
+    setActiveMovie(prev =>
+      prev && prev.id === id ? { ...prev, ...sanitizedUpdates, updatedAt: updatedTimestamp } : prev
+    );
+    setSelectedMovie(prev =>
+      prev && prev.id === id ? { ...prev, ...sanitizedUpdates, updatedAt: updatedTimestamp } : prev
+    );
+
+    if (mergedUpdatedMovie) {
+      await persistCatalogMovieToServer(mergedUpdatedMovie);
     }
 
-    if (isFirestoreWriteQuotaExhausted()) return;
+    if (!authenticatedUserId || isFirestoreWriteQuotaExhausted()) return;
+
+    const movieRef = doc(db, 'movies', id);
 
     try {
-      const movieRef = doc(db, 'movies', id);
-      await executeFirestoreWrite(`movies/${id}/update`, () =>
-        setDoc(
-          movieRef,
+      const existingSnap = await getDoc(movieRef);
+      if (existingSnap.exists()) {
+        const mergedForFirestore = prepareMovieDocForFirestore(
           {
+            ...(existingSnap.data() as Partial<Movie>),
+            ...(mergedUpdatedMovie || {}),
             ...sanitizedUpdates,
+            id,
             updatedAt: updatedTimestamp
           },
-          { merge: true }
-        )
-      );
+          authenticatedUserId,
+          false
+        );
+        await executeFirestoreWrite(`movies/${id}/update`, () =>
+          setDoc(movieRef, mergedForFirestore)
+        );
+      } else {
+        // Document lives in server/local catalog and has not yet been written to Firestore.
+        // Build a complete schema-valid Movie document so `allow create` succeeds.
+        const fullCreateDoc = prepareMovieDocForFirestore(
+          {
+            ...(mergedUpdatedMovie || {}),
+            ...sanitizedUpdates,
+            id,
+            createdAt: mergedUpdatedMovie?.createdAt || updatedTimestamp,
+            updatedAt: updatedTimestamp
+          },
+          authenticatedUserId,
+          true
+        );
+        await executeFirestoreWrite(`movies/${id}/create`, () =>
+          setDoc(movieRef, fullCreateDoc)
+        );
+      }
     } catch (err) {
       if (isQuotaExceededError(err)) {
         markFirestoreWriteQuotaExhausted(err);

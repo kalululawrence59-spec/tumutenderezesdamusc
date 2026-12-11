@@ -2,9 +2,7 @@ import React from 'react';
 import { Play, Heart, Download, RefreshCw } from 'lucide-react';
 import { Movie, RecommendedMovie } from '../types';
 import { useMovies } from '../context/MovieContext';
-import { sdaHymnalCover } from '../assets/mediaAssets';
-
-const FALLBACK_ARTWORK = sdaHymnalCover;
+import { ArtworkImage } from './ArtworkImage';
 
 interface RecommendedMovieCardProps {
   item: RecommendedMovie;
@@ -33,14 +31,12 @@ export const RecommendedMovieCard: React.FC<RecommendedMovieCardProps> = ({
         onClick={() => openPlayer(movie, queue, 'Recommended Music')}
         className="relative aspect-square w-full overflow-hidden bg-[#060913] cursor-pointer"
       >
-        <img
-          src={movie.posterUrl || FALLBACK_ARTWORK}
+        <ArtworkImage
+          src={movie.posterUrl}
+          backdropSrc={movie.backdropUrl}
+          coverStoragePath={movie.coverStoragePath}
           alt={movie.title}
           loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={(e) => {
-            (e.currentTarget as HTMLImageElement).src = FALLBACK_ARTWORK;
-          }}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#050811]/75 via-transparent to-transparent" />

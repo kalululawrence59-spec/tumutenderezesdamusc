@@ -15,6 +15,7 @@ import {
 import { Movie } from '../types';
 import { useMovies } from '../context/MovieContext';
 import { normalizeVideoUrl, isYouTubeUrl, getYouTubeEmbedUrl, isVimeoUrl, getVimeoEmbedUrl } from '../services/videoStorage';
+import { ArtworkImage } from './ArtworkImage';
 
 interface MovieDetailModalProps {
   movie: Movie;
@@ -72,9 +73,12 @@ export const MovieDetailModal: React.FC<MovieDetailModalProps> = ({ movie, onClo
             )
           ) : (
             <>
-              <img
+              <ArtworkImage
                 src={movie.backdropUrl || movie.posterUrl}
+                backdropSrc={movie.posterUrl}
+                coverStoragePath={movie.coverStoragePath}
                 alt={movie.title}
+                loading="eager"
                 className="w-full h-full object-cover object-center"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A] via-[#0F172A]/40 to-transparent" />

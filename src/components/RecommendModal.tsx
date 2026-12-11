@@ -3,6 +3,7 @@ import { MessageSquarePlus, X, Star, Sparkles, Send } from 'lucide-react';
 import { Movie } from '../types';
 import { useMovies } from '../context/MovieContext';
 import { useAuth } from '../context/AuthContext';
+import { ArtworkImage } from './ArtworkImage';
 
 interface RecommendModalProps {
   movie: Movie;
@@ -62,10 +63,12 @@ export const RecommendModal: React.FC<RecommendModalProps> = ({ movie, onClose }
 
         {/* Film summary header */}
         <div className="flex items-center gap-3 p-3 bg-black/40 rounded-2xl border border-white/5">
-          <img
+          <ArtworkImage
             src={movie.posterUrl}
+            backdropSrc={movie.backdropUrl}
+            coverStoragePath={movie.coverStoragePath}
             alt={movie.title}
-            className="w-12 h-16 object-cover rounded-lg border border-white/10"
+            className="w-12 h-16 object-cover rounded-lg border border-white/10 shrink-0"
           />
           <div>
             <h4 className="text-sm font-bold text-white">{movie.title}</h4>

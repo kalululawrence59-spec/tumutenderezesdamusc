@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Movie } from '../types';
 import { useMovies } from '../context/MovieContext';
+import { ArtworkImage } from './ArtworkImage';
 
 interface SocialShareModalProps {
   movie: Movie;
@@ -86,8 +87,10 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({ movie, onClo
 
         {/* Social Card Preview */}
         <div className="bg-[#0B0F17] rounded-2xl p-3.5 border border-white/10 flex gap-3.5 items-center">
-          <img
+          <ArtworkImage
             src={movie.posterUrl}
+            backdropSrc={movie.backdropUrl}
+            coverStoragePath={movie.coverStoragePath}
             alt={movie.title}
             className="w-16 h-24 object-cover rounded-xl shrink-0 border border-white/10 shadow-md"
           />

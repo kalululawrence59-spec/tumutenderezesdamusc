@@ -9,9 +9,7 @@ import {
 } from 'lucide-react';
 import { Movie } from '../types';
 import { useMovies } from '../context/MovieContext';
-import { sdaHymnalCover } from '../assets/mediaAssets';
-
-const FALLBACK_ARTWORK = sdaHymnalCover;
+import { ArtworkImage } from './ArtworkImage';
 
 interface MovieCardProps {
   movie: Movie;
@@ -35,8 +33,6 @@ export const MovieCard: React.FC<MovieCardProps> = ({
   const resolvedVariant: 'music' | 'video' =
     variant || (movie.mediaType === 'audio' ? 'music' : 'video');
 
-  const artworkSrc = movie.posterUrl || movie.backdropUrl || FALLBACK_ARTWORK;
-  const thumbnailSrc = movie.backdropUrl || movie.posterUrl || FALLBACK_ARTWORK;
   const artistName = movie.artistOrChoir || movie.director || 'SDA Choir';
 
   const formatDurationLabel = (mins?: number) => {
@@ -56,17 +52,12 @@ export const MovieCard: React.FC<MovieCardProps> = ({
           onClick={() => openPlayer(movie, queue, queueLabel)}
           className="relative aspect-video w-full bg-[#060913] overflow-hidden cursor-pointer"
         >
-          <img
-            src={thumbnailSrc}
+          <ArtworkImage
+            src={movie.backdropUrl || movie.posterUrl}
+            backdropSrc={movie.posterUrl}
+            coverStoragePath={movie.coverStoragePath}
             alt={movie.title}
             loading="lazy"
-            referrerPolicy="no-referrer"
-            onError={(e) => {
-              const target = e.currentTarget as HTMLImageElement;
-              if (target.src !== window.location.origin + FALLBACK_ARTWORK) {
-                target.src = FALLBACK_ARTWORK;
-              }
-            }}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#050811]/85 via-[#050811]/15 to-transparent" />
@@ -161,17 +152,12 @@ export const MovieCard: React.FC<MovieCardProps> = ({
         onClick={() => openPlayer(movie, queue, queueLabel)}
         className="relative aspect-square w-full bg-[#060913] overflow-hidden cursor-pointer"
       >
-        <img
-          src={artworkSrc}
+        <ArtworkImage
+          src={movie.posterUrl}
+          backdropSrc={movie.backdropUrl}
+          coverStoragePath={movie.coverStoragePath}
           alt={movie.title}
           loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={(e) => {
-            const target = e.currentTarget as HTMLImageElement;
-            if (target.src !== window.location.origin + FALLBACK_ARTWORK) {
-              target.src = FALLBACK_ARTWORK;
-            }
-          }}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#050811]/75 via-transparent to-transparent" />

@@ -10,7 +10,8 @@ import {
 } from 'lucide-react';
 import { Movie } from '../types';
 import { useMovies } from '../context/MovieContext';
-import { sdaChoirHero, sdaHymnalCover } from '../assets/mediaAssets';
+import { sdaChoirHero } from '../assets/mediaAssets';
+import { ArtworkImage } from './ArtworkImage';
 
 interface HeroSliderProps {
   movies: Movie[];
@@ -59,11 +60,6 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ movies, onBrowseMusic })
     currentMovie?.backdropUrl ||
     currentMovie?.posterUrl ||
     DEFAULT_HERO_PHOTO;
-
-  const artworkCover =
-    currentMovie?.posterUrl ||
-    currentMovie?.backdropUrl ||
-    sdaHymnalCover;
 
   return (
     <section
@@ -172,13 +168,12 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ movies, onBrowseMusic })
               title={`Play ${currentMovie.title}`}
             >
               <div className="relative w-44 h-44 rounded-2xl overflow-hidden border border-white/15 shadow-2xl shadow-black/80 bg-[#0B1221]">
-                <img
-                  src={artworkCover}
+                <ArtworkImage
+                  src={currentMovie.posterUrl}
+                  backdropSrc={currentMovie.backdropUrl}
+                  coverStoragePath={currentMovie.coverStoragePath}
                   alt={currentMovie.title}
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = sdaHymnalCover;
-                  }}
+                  loading="eager"
                   className="w-full h-full object-cover group-hover/cover:scale-105 transition-transform duration-300"
                 />
                 <div className="absolute inset-0 bg-black/35 opacity-0 group-hover/cover:opacity-100 flex items-center justify-center transition-opacity">

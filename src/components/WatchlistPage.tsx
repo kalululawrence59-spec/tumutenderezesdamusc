@@ -11,9 +11,7 @@ import {
 import { useMovies } from '../context/MovieContext';
 import { useAuth } from '../context/AuthContext';
 import { GenreType, Movie } from '../types';
-import { sdaHymnalCover } from '../assets/mediaAssets';
-
-const FALLBACK_ARTWORK = sdaHymnalCover;
+import { ArtworkImage } from './ArtworkImage';
 
 interface WatchlistPageProps {
   onBrowse: () => void;
@@ -128,13 +126,11 @@ export const WatchlistPage: React.FC<WatchlistPageProps> = ({ onBrowse }) => {
                   onClick={() => openPlayer(movie, watchlistMovies, 'Favorites Playlist')}
                   className="relative aspect-square w-full overflow-hidden bg-[#070B14] cursor-pointer"
                 >
-                  <img
-                    src={movie.posterUrl || FALLBACK_ARTWORK}
+                  <ArtworkImage
+                    src={movie.posterUrl}
+                    backdropSrc={movie.backdropUrl}
+                    coverStoragePath={movie.coverStoragePath}
                     alt={movie.title}
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).src = FALLBACK_ARTWORK;
-                    }}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
 

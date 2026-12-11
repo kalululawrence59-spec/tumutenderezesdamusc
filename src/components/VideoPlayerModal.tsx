@@ -36,8 +36,10 @@ import { Movie } from '../types';
 import { useMovies } from '../context/MovieContext';
 import { useAds } from '../context/AdsContext';
 import { sdaHymnalCover } from '../assets/mediaAssets';
+import { ArtworkImage } from './ArtworkImage';
 import {
   normalizeVideoUrl,
+  normalizeMediaImageUrl,
   isUniversalEmbedUrl,
   getUniversalEmbedUrl,
   getLocalVideoUrl,
@@ -862,8 +864,12 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
 
-    const rawCover = movie.posterUrl || movie.backdropUrl || '/assets/aistudio/file_00000000d7488210811c00094f7b7bf4_9708a707.png';
-    const absoluteArtwork = rawCover.startsWith('http')
+    const rawCover =
+      normalizeMediaImageUrl(movie.posterUrl) ||
+      normalizeMediaImageUrl(movie.coverStoragePath) ||
+      normalizeMediaImageUrl(movie.backdropUrl) ||
+      sdaHymnalCover;
+    const absoluteArtwork = rawCover.startsWith('http') || rawCover.startsWith('blob:') || rawCover.startsWith('data:')
       ? rawCover
       : `${window.location.origin}${rawCover.startsWith('/') ? '' : '/'}${rawCover}`;
     const lowerArt = absoluteArtwork.toLowerCase();
@@ -1008,7 +1014,11 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   };
 
   const progressPercent = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
-  const coverImage = movie.posterUrl || movie.backdropUrl || '/assets/aistudio/file_00000000d7488210811c00094f7b7bf4_9708a707.png';
+  const coverImage =
+    normalizeMediaImageUrl(movie.posterUrl) ||
+    normalizeMediaImageUrl(movie.coverStoragePath) ||
+    normalizeMediaImageUrl(movie.backdropUrl) ||
+    sdaHymnalCover;
 
   return (
     <div
@@ -1256,16 +1266,15 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                 onClick={isEmbed ? () => setViewMode('video') : togglePlay}
               >
                 <div className="relative w-52 h-52 sm:w-64 sm:h-64 md:w-72 md:h-72 rounded-2xl sm:rounded-3xl overflow-hidden border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.85)] bg-[#0B1221] flex items-center justify-center">
-                  <img
-                    src={coverImage}
+                  <ArtworkImage
+                    src={movie.posterUrl}
+                    backdropSrc={movie.backdropUrl}
+                    coverStoragePath={movie.coverStoragePath}
                     alt={movie.title}
-                    referrerPolicy="no-referrer"
+                    loading="eager"
                     className={`w-full h-full object-cover transition-transform duration-500 ${
                       isPlaying ? 'scale-[1.03]' : 'scale-100 opacity-90'
                     }`}
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = sdaHymnalCover;
-                    }}
                   />
                   <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
                     <span className="w-14 h-14 rounded-full bg-amber-400 text-[#050811] flex items-center justify-center shadow-2xl">
@@ -1425,14 +1434,13 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                 className="relative w-10 h-10 rounded-xl overflow-hidden bg-[#0F1830] border border-white/15 shrink-0 group focus:outline-none"
                 title="Expand Music Player"
               >
-                <img
-                  src={coverImage}
+                <ArtworkImage
+                  src={movie.posterUrl}
+                  backdropSrc={movie.backdropUrl}
+                  coverStoragePath={movie.coverStoragePath}
                   alt={movie.title}
-                  referrerPolicy="no-referrer"
+                  loading="eager"
                   className="w-full h-full object-cover"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = sdaHymnalCover;
-                  }}
                 />
               </button>
 
@@ -1504,14 +1512,13 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                   className="relative w-14 h-14 rounded-xl overflow-hidden bg-[#0F1830] border border-white/15 shrink-0 group cursor-pointer"
                   title="Open Full-Screen Player"
                 >
-                  <img
-                    src={coverImage}
+                  <ArtworkImage
+                    src={movie.posterUrl}
+                    backdropSrc={movie.backdropUrl}
+                    coverStoragePath={movie.coverStoragePath}
                     alt={movie.title}
-                    referrerPolicy="no-referrer"
+                    loading="eager"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = sdaHymnalCover;
-                    }}
                   />
                 </button>
 
@@ -2378,13 +2385,11 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                         <span className="w-5 text-center text-[11px] font-mono tabular-nums text-slate-400 shrink-0">
                           {isCurrent ? '▶' : idx + 1}
                         </span>
-                        <img
-                          src={qItem.posterUrl || qItem.backdropUrl || sdaHymnalCover}
+                        <ArtworkImage
+                          src={qItem.posterUrl}
+                          backdropSrc={qItem.backdropUrl}
+                          coverStoragePath={qItem.coverStoragePath}
                           alt={qItem.title}
-                          referrerPolicy="no-referrer"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).src = sdaHymnalCover;
-                          }}
                           className="w-10 h-10 rounded-lg object-cover shrink-0 border border-white/10"
                         />
                         <div className="min-w-0 flex-1">

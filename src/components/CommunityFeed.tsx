@@ -11,9 +11,7 @@ import {
 } from 'lucide-react';
 import { useMovies } from '../context/MovieContext';
 import { GenreType } from '../types';
-import { sdaHymnalCover } from '../assets/mediaAssets';
-
-const FALLBACK_ARTWORK = sdaHymnalCover;
+import { ArtworkImage } from './ArtworkImage';
 
 export const CommunityFeed: React.FC = () => {
   const {
@@ -143,10 +141,11 @@ export const CommunityFeed: React.FC = () => {
                 </div>
 
                 <div className="py-3.5 flex gap-3 items-center">
-                  <img
-                    src={rec.posterUrl || movie?.posterUrl || FALLBACK_ARTWORK}
+                  <ArtworkImage
+                    src={movie?.posterUrl || rec.posterUrl}
+                    backdropSrc={movie?.backdropUrl}
+                    coverStoragePath={movie?.coverStoragePath}
                     alt={rec.movieTitle}
-                    referrerPolicy="no-referrer"
                     className="w-16 h-16 object-cover rounded-xl shrink-0 border border-white/10"
                   />
                   <div className="min-w-0 space-y-1">
@@ -226,10 +225,11 @@ export const CommunityFeed: React.FC = () => {
                   }}
                   className="w-full text-left p-2.5 rounded-xl bg-[#070B14] hover:bg-[#111C34] border border-white/[0.08] flex items-center gap-3 transition-colors group"
                 >
-                  <img
-                    src={m.posterUrl || FALLBACK_ARTWORK}
+                  <ArtworkImage
+                    src={m.posterUrl}
+                    backdropSrc={m.backdropUrl}
+                    coverStoragePath={m.coverStoragePath}
                     alt={m.title}
-                    referrerPolicy="no-referrer"
                     className="w-10 h-10 object-cover rounded-lg shrink-0"
                   />
                   <div className="min-w-0">

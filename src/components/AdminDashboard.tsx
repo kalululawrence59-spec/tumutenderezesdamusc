@@ -43,6 +43,7 @@ import {
   Smartphone
 } from 'lucide-react';
 import { sdaChoirHero, sdaHymnalCover } from '../assets/mediaAssets';
+import { ArtworkImage } from './ArtworkImage';
 import { 
   collection, 
   getDocs, 
@@ -2316,8 +2317,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
                       className="p-3.5 rounded-2xl bg-black/40 border border-amber-500/30 flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <img
+                        <ArtworkImage
                           src={draft.posterUrl}
+                          coverStoragePath={draft.coverStoragePath}
+                          backdropSrc={draft.backdropUrl}
                           alt={draft.title}
                           className="w-12 h-16 object-cover rounded-xl border border-white/10 shrink-0"
                         />
@@ -2681,8 +2684,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
                   {allMovies.map((movie) => (
                     <tr key={movie.id} className="hover:bg-white/[0.02]">
                       <td className="py-3 flex items-center gap-3">
-                        <img
+                        <ArtworkImage
                           src={movie.posterUrl}
+                          coverStoragePath={movie.coverStoragePath}
+                          backdropSrc={movie.backdropUrl}
                           alt={movie.title}
                           className="w-10 h-14 object-cover rounded-lg shrink-0 border border-white/10"
                         />
