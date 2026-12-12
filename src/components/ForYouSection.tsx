@@ -238,7 +238,7 @@ export const ForYouSection: React.FC<ForYouSectionProps> = ({ embedded = false }
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
-              {(['Choirs & Choral', 'Acapella & Quartets', 'Hymns & Vespers', 'Youth & Praise', 'Instrumental Worship', 'Sermon Melodies'] as GenreType[]).map((g) => {
+              {(['Choirs & Choral', 'Acapella & Quartets', 'Hymns & Vespers', 'Youth & Praise', 'Instrumental Worship', 'Sermon Melodies', 'Sermons'] as GenreType[]).map((g) => {
                 const isSelected = manualFavoriteGenres.includes(g);
                 return (
                   <button

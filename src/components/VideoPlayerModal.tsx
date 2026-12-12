@@ -1287,7 +1287,13 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
               {/* Track Metadata & Clean Audio Equalizer */}
               <div className="relative z-10 space-y-1.5 max-w-lg mx-auto">
                 <p className="text-[11px] sm:text-xs font-bold text-amber-400 tracking-wide">
-                  {isEmbed ? 'YouTube Sacred Audio' : 'Tumutendereze SDA Audio'}
+                  {movie.genre === 'Sermons'
+                    ? isEmbed
+                      ? 'YouTube SDA Sermon'
+                      : 'Tumutendereze SDA Sermon'
+                    : isEmbed
+                      ? 'YouTube Sacred Audio'
+                      : 'Tumutendereze SDA Audio'}
                   {movie.hymnNumber ? ` · Hymn #${movie.hymnNumber}` : ''}
                   {movie.album ? ` · ${movie.album}` : ''}
                 </p>

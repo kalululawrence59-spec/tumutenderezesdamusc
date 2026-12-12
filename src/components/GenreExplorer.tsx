@@ -19,7 +19,8 @@ export const GenreExplorer: React.FC<GenreExplorerProps> = ({ mediaFilter = 'all
     'Hymns & Vespers',
     'Youth & Praise',
     'Instrumental Worship',
-    'Sermon Melodies'
+    'Sermon Melodies',
+    'Sermons'
   ];
 
   const isAudioItem = (m: Movie) => {
@@ -98,6 +99,8 @@ export const GenreExplorer: React.FC<GenreExplorerProps> = ({ mediaFilter = 'all
         return 'Peaceful piano, orchestral arrangements, and quiet Sabbath morning preludes.';
       case 'Sermon Melodies':
         return 'Musical invocations, prayer songs, and devotionals paired with scripture.';
+      case 'Sermons':
+        return 'Seventh-day Adventist sermons, evangelistic series, Sabbath messages, and Bible studies.';
       default:
         return mediaFilter === 'video'
           ? 'Watch full-HD Adventist choir videos, live concerts, and Sabbath worship performances.'

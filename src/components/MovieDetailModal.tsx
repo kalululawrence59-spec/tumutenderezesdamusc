@@ -28,6 +28,18 @@ export const MovieDetailModal: React.FC<MovieDetailModalProps> = ({ movie, onClo
   const activeDownload = downloadTasks.find((t) => t.movieId === movie.id && t.status === 'downloading');
   const [showTrailer, setShowTrailer] = useState(false);
   const [showFullLyrics, setShowFullLyrics] = useState(false);
+  const isSermon =
+    (movie.genre || '').toLowerCase() === 'sermons' ||
+    (movie.category || '').toLowerCase() === 'sermons';
+  const formattedUploadDate = (() => {
+    if (movie.createdAt) {
+      const d = new Date(movie.createdAt);
+      if (!Number.isNaN(d.getTime())) {
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+    }
+    return String(movie.releaseYear);
+  })();
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-in fade-in duration-150">
@@ -120,7 +132,7 @@ export const MovieDetailModal: React.FC<MovieDetailModalProps> = ({ movie, onClo
                 </>
               )}
               <span aria-hidden="true" className="text-zinc-600">·</span>
-              <span>{movie.releaseYear}</span>
+              <span>{isSermon ? formattedUploadDate : movie.releaseYear}</span>
               <span aria-hidden="true" className="text-zinc-600">·</span>
               <span>{movie.durationMinutes} min</span>
               {movie.isSabbathSpecial && (
@@ -137,8 +149,12 @@ export const MovieDetailModal: React.FC<MovieDetailModalProps> = ({ movie, onClo
               {movie.title}
             </h2>
             <p className="text-sm font-semibold text-amber-300/90 mt-1">
-              {movie.artistOrChoir || movie.director || 'Seventh-day Adventist Choir'}
-              {movie.album ? <span className="text-zinc-400 font-normal"> · Album: {movie.album}</span> : null}
+              {movie.artistOrChoir || movie.director || (isSermon ? 'SDA Pastoral Ministry' : 'Seventh-day Adventist Choir')}
+              {movie.album ? (
+                <span className="text-zinc-400 font-normal">
+                  {' '}· {isSermon ? 'Series' : 'Album'}: {movie.album}
+                </span>
+              ) : null}
             </p>
           </div>
 
@@ -152,7 +168,7 @@ export const MovieDetailModal: React.FC<MovieDetailModalProps> = ({ movie, onClo
               className="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-sm flex items-center gap-2 transition-all shadow-lg shadow-amber-950/40"
             >
               <Play className="w-4 h-4 fill-black" />
-              <span>Stream Song</span>
+              <span>{isSermon ? (movie.mediaType === 'audio' ? 'Listen to Sermon' : 'Watch Sermon') : 'Stream Song'}</span>
             </button>
 
             <button
@@ -235,15 +251,23 @@ export const MovieDetailModal: React.FC<MovieDetailModalProps> = ({ movie, onClo
             </div>
           )}
 
-          {/* Choir & Conductor Details */}
+          {/* Choir & Conductor / Speaker & Ministry Details */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-white/10 text-xs text-zinc-400">
             <div>
-              <span className="font-semibold text-zinc-500 uppercase tracking-wider block mb-1">Choir / Conductor</span>
-              <span className="text-zinc-200 text-sm">{movie.director || movie.artistOrChoir || 'SDA Choral Ministry'}</span>
+              <span className="font-semibold text-zinc-500 uppercase tracking-wider block mb-1">
+                {isSermon ? 'Speaker / Pastor' : 'Choir / Conductor'}
+              </span>
+              <span className="text-zinc-200 text-sm">
+                {movie.artistOrChoir || movie.director || (isSermon ? 'SDA Pastoral Ministry' : 'SDA Choral Ministry')}
+              </span>
             </div>
             <div>
-              <span className="font-semibold text-zinc-500 uppercase tracking-wider block mb-1">Featured Soloists / Parts</span>
-              <span className="text-zinc-200 text-sm">{movie.cast || 'Sanctuary Choir Ensemble'}</span>
+              <span className="font-semibold text-zinc-500 uppercase tracking-wider block mb-1">
+                {isSermon ? 'Church / Series' : 'Featured Soloists / Parts'}
+              </span>
+              <span className="text-zinc-200 text-sm">
+                {isSermon ? (movie.album || movie.director || 'Adventist Ministry') : (movie.cast || 'Sanctuary Choir Ensemble')}
+              </span>
             </div>
           </div>
 

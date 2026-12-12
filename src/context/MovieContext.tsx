@@ -162,7 +162,7 @@ interface MovieContextType {
   likeRecommendation: (recommendationId: string) => Promise<void>;
 
   // Admin Movie Actions
-  addMovie: (movieData: Omit<Movie, 'id' | 'createdAt'>) => Promise<string>;
+  addMovie: (movieData: Omit<Movie, 'id' | 'createdAt'> & { createdAt?: string }) => Promise<string>;
   updateMovie: (id: string, updates: Partial<Movie>) => Promise<void>;
   publishDraftMovie: (id: string) => Promise<void>;
   deleteMovie: (id: string) => Promise<void>;
@@ -260,6 +260,7 @@ const ALLOWED_MOVIE_GENRES = new Set<string>([
   'Youth & Praise',
   'Instrumental Worship',
   'Sermon Melodies',
+  'Sermons',
   'Action',
   'Comedy',
   'Horror',
@@ -320,13 +321,13 @@ function prepareMovieDocForFirestore(
     '';
 
   const rawOwner = clampFirestoreString(rawMovie.uploadedBy, 128);
-  const safeFallbackOwner = clampFirestoreString(fallbackOwnerUid, 128) || 'admin';
+  const safeFallbackOwner = clampFirestoreString(fallbackOwnerUid, 128) || '';
   const uploadedBy =
     forceOwnerOnCreate
-      ? (rawOwner === 'system-admin' || rawOwner === 'admin' || (safeFallbackOwner && rawOwner === safeFallbackOwner)
-          ? rawOwner
-          : safeFallbackOwner)
-      : (!rawOwner || rawOwner.includes('@') ? safeFallbackOwner : rawOwner);
+      ? (safeFallbackOwner || rawOwner || '')
+      : (!rawOwner || rawOwner.includes('@') || rawOwner === 'admin' || rawOwner === 'system-admin'
+          ? (safeFallbackOwner || rawOwner || '')
+          : rawOwner);
 
   const safePoster =
     clampFirestoreImageUrl(rawMovie.posterUrl, rawMovie.coverStoragePath) || sdaHymnalCover;
@@ -545,6 +546,9 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setWebsiteBackground = useCallback(async (imageUrl: string, opacity?: number) => {
+    if (!isAdmin || !authenticatedUserId) {
+      throw new Error('Forbidden: Only verified administrators can update the website background.');
+    }
     const cleanUrl = normalizeMediaImageUrl(imageUrl.trim());
     const nextOpacity = opacity !== undefined ? opacity : websiteBackgroundOpacity;
     setWebsiteBackgroundUrl(cleanUrl);
@@ -574,9 +578,12 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
       markFirestoreWriteQuotaExhausted(err);
       console.warn('Saved website background locally:', err);
     }
-  }, [websiteBackgroundOpacity]);
+  }, [isAdmin, authenticatedUserId, websiteBackgroundOpacity]);
 
   const clearWebsiteBackground = useCallback(async () => {
+    if (!isAdmin || !authenticatedUserId) {
+      throw new Error('Forbidden: Only verified administrators can clear the website background.');
+    }
     setWebsiteBackgroundUrl('');
     localStorage.removeItem('kazinga_website_background_url');
     if (isFirestoreWriteQuotaExhausted()) return;
@@ -594,7 +601,7 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       markFirestoreWriteQuotaExhausted(err);
     }
-  }, []);
+  }, [isAdmin, authenticatedUserId]);
 
   // Save manual genres preference
   useEffect(() => {
@@ -659,9 +666,15 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
   // Load App Server catalog store (/api/catalog) so uploads saved during Firestore quota pause stay live for all visitors
   useEffect(() => {
     let active = true;
-    fetch('/api/catalog', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
+    const loadServerCatalog = async () => {
+      try {
+        const headers: Record<string, string> = {};
+        if (isAdmin && currentUser) {
+          const token = await currentUser.getIdToken();
+          headers.Authorization = `Bearer ${token}`;
+        }
+        const res = await fetch('/api/catalog', { cache: 'no-store', headers });
+        const data = res.ok ? await res.json() : null;
         if (!active || !data || !Array.isArray(data.movies)) return;
         const normalized = (data.movies as Movie[])
           .map((m) => normalizeCatalogMovie(m, m.id))
@@ -676,14 +689,15 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
           writeLocalCatalogMovies(Array.from(map.values()));
         }
         rebuildMergedMovies();
-      })
-      .catch(() => {
+      } catch {
         rebuildMergedMovies();
-      });
+      }
+    };
+    loadServerCatalog();
     return () => {
       active = false;
     };
-  }, [rebuildMergedMovies]);
+  }, [isAdmin, currentUser, rebuildMergedMovies]);
 
   // 1. Subscribe to Movies from Firestore and merge with App Server / local catalog
   useEffect(() => {
@@ -1132,6 +1146,7 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
   };
 
   const persistCatalogMovieToServer = async (movie: Movie) => {
+    if (!isAdmin || !currentUser) return;
     const prevLocal = readLocalCatalogMovies().filter((m) => m.id !== movie.id);
     writeLocalCatalogMovies([movie, ...prevLocal]);
     serverMoviesRef.current = [
@@ -1139,11 +1154,12 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
       ...serverMoviesRef.current.filter((m) => m.id !== movie.id)
     ];
     try {
+      const idToken = await currentUser.getIdToken();
       await fetch('/api/catalog', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Admin-Role': 'admin'
+          Authorization: `Bearer ${idToken}`
         },
         body: JSON.stringify({ movie })
       });
@@ -1153,22 +1169,23 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
   };
 
   // Admin actions: Add movie (Strictly Admin Only; falls back cleanly to App Server catalog on quota pause)
-  const addMovie = async (movieData: Omit<Movie, 'id' | 'createdAt'>): Promise<string> => {
-    if (!isAdmin) {
-      throw new Error('Forbidden: Only administrators can upload videos.');
+  const addMovie = async (movieData: Omit<Movie, 'id' | 'createdAt'> & { createdAt?: string }): Promise<string> => {
+    if (!isAdmin || !authenticatedUserId || !currentUser) {
+      throw new Error('Forbidden: Only verified administrators signed in with Google can upload music or sermons.');
     }
     const id = `movie-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
     const cleanPoster = normalizeMediaImageUrl(movieData.posterUrl) || normalizeMediaImageUrl(movieData.coverStoragePath) || sdaHymnalCover;
     const cleanBackdrop = normalizeMediaImageUrl(movieData.backdropUrl) || cleanPoster;
     const fullMovie: Movie = {
       ...movieData,
+      uploadedBy: authenticatedUserId,
       posterUrl: cleanPoster,
       backdropUrl: cleanBackdrop,
       videoUrl: normalizeVideoUrl(movieData.videoUrl, movieData.title),
       ...(movieData.audioUrl ? { audioUrl: normalizeVideoUrl(movieData.audioUrl, movieData.title) } : {}),
       trailerUrl: movieData.trailerUrl ? normalizeVideoUrl(movieData.trailerUrl, movieData.title) : undefined,
       id,
-      createdAt: new Date().toISOString()
+      createdAt: movieData.createdAt || new Date().toISOString()
     };
 
     const sanitizedMovie = sanitizeFirestoreData(fullMovie);
@@ -1176,7 +1193,7 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
     setAllMovies(prev => [sanitizedMovie, ...prev]);
     await persistCatalogMovieToServer(sanitizedMovie);
 
-    if (!authenticatedUserId || isFirestoreWriteQuotaExhausted()) {
+    if (isFirestoreWriteQuotaExhausted()) {
       return id;
     }
 
@@ -1198,8 +1215,8 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
 
   // Admin actions: Update movie (Strictly Admin Only)
   const updateMovie = async (id: string, updates: Partial<Movie>) => {
-    if (!isAdmin) {
-      throw new Error('Forbidden: Only administrators can update videos.');
+    if (!isAdmin || !authenticatedUserId || !currentUser) {
+      throw new Error('Forbidden: Only verified administrators signed in with Google can edit or update catalog entries.');
     }
     const normalizedUpdates: Partial<Movie> = { ...updates };
     if (normalizedUpdates.videoUrl) normalizedUpdates.videoUrl = normalizeVideoUrl(normalizedUpdates.videoUrl);
@@ -1370,18 +1387,23 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
 
   // Admin actions: Delete movie (Strictly Admin Only)
   const deleteMovie = async (id: string) => {
-    if (!isAdmin) {
-      throw new Error('Forbidden: Only administrators can delete videos.');
+    if (!isAdmin || !authenticatedUserId || !currentUser) {
+      throw new Error('Forbidden: Only verified administrators signed in with Google can delete tracks or sermons.');
     }
     const target = allMovies.find((m) => m.id === id);
     deletedMovieIdsRef.current.add(id);
     writeDeletedMovieIds(deletedMovieIdsRef.current);
     serverMoviesRef.current = serverMoviesRef.current.filter((m) => m.id !== id);
     writeLocalCatalogMovies(readLocalCatalogMovies().filter((m) => m.id !== id));
-    fetch(`/api/catalog/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-      headers: { 'X-Admin-Role': 'admin' }
-    }).catch(() => {});
+    currentUser
+      .getIdToken()
+      .then((idToken) =>
+        fetch(`/api/catalog/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${idToken}` }
+        })
+      )
+      .catch(() => {});
 
     setAllMovies(prev => prev.filter(m => m.id !== id));
     deleteLocalVideo(id).catch(() => {});
@@ -1406,15 +1428,16 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
 
   // Admin actions: Delete ALL movies from Firestore, IndexedDB, and Server Store
   const deleteAllMovies = async () => {
-    if (!isAdmin) {
-      throw new Error('Forbidden: Only administrators can delete all videos.');
+    if (!isAdmin || !authenticatedUserId || !currentUser) {
+      throw new Error('Forbidden: Only verified administrators signed in with Google can delete catalog items.');
     }
     const snapshotToClean = [...allMovies];
+    const idToken = await currentUser.getIdToken();
     snapshotToClean.forEach((m) => {
       deletedMovieIdsRef.current.add(m.id);
       fetch(`/api/catalog/${encodeURIComponent(m.id)}`, {
         method: 'DELETE',
-        headers: { 'X-Admin-Role': 'admin' }
+        headers: { Authorization: `Bearer ${idToken}` }
       }).catch(() => {});
     });
     writeDeletedMovieIds(deletedMovieIdsRef.current);
@@ -1454,7 +1477,7 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
 
   // Admin actions: Seed standard catalog to Firestore
   const seedStandardCatalog = async () => {
-    if (!isAdmin || isFirestoreWriteQuotaExhausted()) return;
+    if (!isAdmin || !authenticatedUserId || isFirestoreWriteQuotaExhausted()) return;
     for (const movie of INITIAL_MOVIES) {
       if (isFirestoreWriteQuotaExhausted()) break;
       try {
@@ -1520,6 +1543,9 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
       onComplete?: (imageUrl: string) => void,
       keepInWebsiteBackground: boolean = false
     ): Promise<string> => {
+      if (!isAdmin || !authenticatedUserId) {
+        throw new Error('Forbidden: Only verified administrators signed in with Google can upload artwork.');
+      }
       const taskId = `bg-img-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 5)}`;
       const newTask: BackgroundUploadTask = {
         id: taskId,
@@ -1572,17 +1598,20 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
         throw err;
       }
     },
-    [setWebsiteBackground]
+    [isAdmin, authenticatedUserId, setWebsiteBackground]
   );
 
   // Background Upload Manager: Create Movie immediately and run Video File upload in background
   const startBackgroundMovieUpload = useCallback(
     async (
-      movieData: Omit<Movie, 'id' | 'createdAt'>,
+      movieData: Omit<Movie, 'id' | 'createdAt'> & { createdAt?: string },
       videoFile?: File | null,
       destination: 'server' | 'firebase' | 'local' = 'server',
       keepPosterInWebsiteBackground: boolean = false
     ): Promise<string> => {
+      if (!isAdmin || !authenticatedUserId) {
+        throw new Error('Forbidden: Only verified administrators signed in with Google can upload tracks or sermons.');
+      }
       const newId = await addMovie(movieData);
 
       if (keepPosterInWebsiteBackground) {
@@ -1775,12 +1804,15 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
 
       return newId;
     },
-    [addMovie, updateMovie, setWebsiteBackground]
+    [isAdmin, authenticatedUserId, addMovie, updateMovie, setWebsiteBackground]
   );
 
   // Background Upload Manager: Update existing track stream (prefers Firebase Storage when signed in, falls back cleanly to App Server)
   const startBackgroundStreamUpdate = useCallback(
     (movieId: string, movieTitle: string, videoFile: File) => {
+      if (!isAdmin || !authenticatedUserId || !currentUser) {
+        throw new Error('Forbidden: Only verified administrators signed in with Google can replace media files.');
+      }
       const taskId = `bg-stream-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 5)}`;
       const useFirebase = Boolean(currentUser);
       const newTask: BackgroundUploadTask = {
@@ -1928,7 +1960,7 @@ export function MovieProvider({ children }: { children: React.ReactNode }) {
         }
       })();
     },
-    [updateMovie, currentUser]
+    [isAdmin, authenticatedUserId, updateMovie, currentUser]
   );
 
   return (

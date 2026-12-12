@@ -36,157 +36,109 @@ interface AuthContextType {
   simulateSignIn: (role: 'admin' | 'viewer', email?: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  getIdToken: () => Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const isInitialOwner =
-    typeof window !== 'undefined' &&
-    (window.location.hostname.startsWith('ais-dev-') ||
-      window.location.hostname === 'localhost' ||
-      localStorage.getItem('kazinga_owner_admin_session') === BOOTSTRAP_ADMIN_EMAIL.toLowerCase());
-
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(
-    isInitialOwner
-      ? {
-          id: 'admin-uid-master',
-          email: BOOTSTRAP_ADMIN_EMAIL,
-          displayName: 'Lawrence (Admin)',
-          photoURL: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-          role: 'admin',
-          status: 'active',
-          createdAt: '2025-01-15T10:00:00.000Z',
-          lastActive: new Date().toISOString()
-        }
-      : null
+function isVerifiedBootstrapAdminUser(user: User | null): boolean {
+  if (!user) return false;
+  return (
+    (user.email || '').trim().toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase() &&
+    user.emailVerified === true
   );
-  const [isAdmin, setIsAdmin] = useState<boolean>(isInitialOwner);
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [isSuspended, setIsSuspended] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Sync profile & admin privileges (only create missing user doc during explicit interactive sign-in)
+  // Sync profile & verify admin privileges strictly via Firebase Auth + /admins/{uid}
   const syncProfile = async (user: User, allowCreate: boolean = false) => {
-    try {
-      const userRef = doc(db, 'users', user.uid);
-      const userSnap = await getDoc(userRef);
+    const isBootstrapAdmin = isVerifiedBootstrapAdminUser(user);
 
-      const isBootstrappedAdmin = (user.email || '').toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
+    try {
+      const [userSnap, adminSnap] = await Promise.all([
+        getDoc(doc(db, 'users', user.uid)),
+        getDoc(doc(db, 'admins', user.uid)).catch(() => null)
+      ]);
+
+      // Never trust client flags or user-editable /users/{uid}.role for admin elevation
+      const hasTrustedAdminRecord = Boolean(adminSnap && adminSnap.exists());
+      const trustedIsAdmin = isBootstrapAdmin || hasTrustedAdminRecord;
 
       if (userSnap.exists()) {
         const data = userSnap.data() as UserProfile;
-        const finalRole = isBootstrappedAdmin ? 'admin' : (data.role || 'viewer');
+        const isUserSuspended = !trustedIsAdmin && data.status === 'suspended';
         const finalProfile: UserProfile = {
           ...data,
           id: user.uid,
           email: user.email || data.email || 'listener@tumutenderezesdamusic.com',
           displayName: user.displayName || data.displayName || 'Worship Listener',
           photoURL: user.photoURL || data.photoURL,
-          role: finalRole,
+          role: trustedIsAdmin && !isUserSuspended ? 'admin' : 'viewer',
           status: data.status || 'active',
           lastActive: new Date().toISOString()
         };
         setUserProfile(finalProfile);
-        setIsAdmin(finalRole === 'admin');
-        setIsSuspended(data.status === 'suspended');
-
-        // Keep auth boot strictly read-only for existing profiles to protect daily Firestore write quota.
-        if (finalRole === 'admin' && !isBootstrappedAdmin && !isFirestoreWriteQuotaExhausted()) {
-          const adminDocRef = doc(db, 'admins', user.uid);
-          const adminSnap = await getDoc(adminDocRef).catch(() => null);
-          if (adminSnap && !adminSnap.exists()) {
-            await executeFirestoreWrite(`admins/${user.uid}`, () =>
-              setDoc(
-                adminDocRef,
-                {
-                  id: user.uid,
-                  email: user.email,
-                  updatedAt: serverTimestamp()
-                },
-                { merge: true }
-              )
-            ).catch((err) => {
-              markFirestoreWriteQuotaExhausted(err);
-            });
-          }
-        }
+        setIsAdmin(trustedIsAdmin && !isUserSuspended);
+        setIsSuspended(isUserSuspended);
       } else {
-        // Create initial profile only once for brand new users
+        // Create initial profile only once for brand new users (role always determined by trusted check)
         const newProfile: UserProfile = {
           id: user.uid,
           email: user.email || 'listener@tumutenderezesdamusic.com',
           displayName: user.displayName || 'Worship Listener',
           photoURL: user.photoURL || `https://api.dicebear.com/7.x/bottts/svg?seed=${user.uid}`,
-          role: isBootstrappedAdmin ? 'admin' : 'viewer',
+          role: trustedIsAdmin ? 'admin' : 'viewer',
           status: 'active',
           createdAt: new Date().toISOString(),
           lastActive: new Date().toISOString()
         };
         if (allowCreate && !isFirestoreWriteQuotaExhausted()) {
           await executeFirestoreWrite(`users/${user.uid}`, () =>
-            setDoc(userRef, sanitizeFirestoreData(newProfile))
+            setDoc(doc(db, 'users', user.uid), sanitizeFirestoreData(newProfile))
           ).catch((err) => {
             markFirestoreWriteQuotaExhausted(err);
           });
         }
         setUserProfile(newProfile);
-        setIsAdmin(isBootstrappedAdmin);
+        setIsAdmin(trustedIsAdmin);
         setIsSuspended(false);
       }
     } catch (err) {
       console.warn('Could not sync profile with Firestore:', err);
-      // Fallback local profile
-      const isBootstrappedAdmin = (user.email || '').toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
       const fallback: UserProfile = {
         id: user.uid,
         email: user.email || 'listener@tumutenderezesdamusic.com',
         displayName: user.displayName || 'Worship Listener',
         photoURL: user.photoURL || undefined,
-        role: isBootstrappedAdmin ? 'admin' : 'viewer',
+        role: isBootstrapAdmin ? 'admin' : 'viewer',
         status: 'active',
         createdAt: new Date().toISOString(),
         lastActive: new Date().toISOString()
       };
       setUserProfile(fallback);
-      setIsAdmin(isBootstrappedAdmin);
+      setIsAdmin(isBootstrapAdmin);
       setIsSuspended(false);
     }
   };
 
   useEffect(() => {
-    localStorage.removeItem('cinesphere_simulated_user');
-
-    const isPrivateOwnerStudio =
-      typeof window !== 'undefined' &&
-      (window.location.hostname.startsWith('ais-dev-') ||
-        window.location.hostname === 'localhost' ||
-        new URLSearchParams(window.location.search).get('owner') === '1');
-
-    const savedOwnerSession = localStorage.getItem('kazinga_owner_admin_session');
+    try {
+      localStorage.removeItem('cinesphere_simulated_user');
+      localStorage.removeItem('kazinga_owner_admin_session');
+    } catch (_) {}
 
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
       if (user) {
         await syncProfile(user, false);
-      } else if (savedOwnerSession === BOOTSTRAP_ADMIN_EMAIL.toLowerCase() || isPrivateOwnerStudio) {
-        // Authenticate owner in private AI Studio builder or persisted owner session
-        // (Public visitors on ais-pre-... never trigger this)
-        const ownerProfile: UserProfile = {
-          id: 'admin-uid-master',
-          email: BOOTSTRAP_ADMIN_EMAIL,
-          displayName: 'Lawrence (Admin)',
-          photoURL: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-          role: 'admin',
-          status: 'active',
-          createdAt: '2025-01-15T10:00:00.000Z',
-          lastActive: new Date().toISOString()
-        };
-        setUserProfile(ownerProfile);
-        setIsAdmin(true);
-        setIsSuspended(false);
       } else {
-        // Unauthenticated visitors on the public website have no admin privileges and cannot upload
+        // Unauthenticated visitors never receive admin privileges
         setUserProfile(null);
         setIsAdmin(false);
         setIsSuspended(false);
@@ -200,7 +152,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signInWithGoogle = async () => {
     setIsLoading(true);
     try {
-      localStorage.removeItem('cinesphere_simulated_user');
+      try {
+        localStorage.removeItem('cinesphere_simulated_user');
+        localStorage.removeItem('kazinga_owner_admin_session');
+      } catch (_) {}
       const result = await signInWithPopup(auth, googleProvider);
       setCurrentUser(result.user);
       await syncProfile(result.user, true);
@@ -212,42 +167,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // Ordinary listener preview session only — never grants admin privileges
   const simulateSignIn = async (role: 'admin' | 'viewer', emailInput?: string) => {
-    // Only allow admin simulation if the exact bootstrap admin email is verified
     const normalizedEmail = (emailInput || '').trim().toLowerCase();
-    const effectiveRole: 'admin' | 'viewer' =
-      role === 'admin' && normalizedEmail === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()
-        ? 'admin'
-        : 'viewer';
+    if (role === 'admin' || normalizedEmail === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()) {
+      throw new Error('Administrator accounts must sign in using verified Google Authentication.');
+    }
 
     setIsLoading(true);
-    const mockEmail = effectiveRole === 'admin' ? BOOTSTRAP_ADMIN_EMAIL : (emailInput || 'viewer@tumutenderezesdamusic.com');
-    const mockUid = effectiveRole === 'admin' ? 'admin-uid-master' : 'viewer-uid-101';
-    const mockProfile: UserProfile = {
-      id: mockUid,
-      email: mockEmail,
-      displayName: effectiveRole === 'admin' ? 'Lawrence (Admin)' : 'Worship Listener',
-      photoURL: effectiveRole === 'admin' 
-        ? 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80' 
-        : 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80',
-      role: effectiveRole,
-      status: 'active',
-      createdAt: '2025-01-15T10:00:00.000Z',
-      lastActive: new Date().toISOString()
-    };
+    try {
+      const mockProfile: UserProfile = {
+        id: 'viewer-guest-preview',
+        email: normalizedEmail || 'viewer@tumutenderezesdamusic.com',
+        displayName: 'Worship Listener',
+        photoURL: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80',
+        role: 'viewer',
+        status: 'active',
+        createdAt: new Date().toISOString(),
+        lastActive: new Date().toISOString()
+      };
 
-    if (effectiveRole === 'admin') {
-      localStorage.setItem('kazinga_owner_admin_session', BOOTSTRAP_ADMIN_EMAIL.toLowerCase());
+      setUserProfile(mockProfile);
+      setIsAdmin(false);
+      setIsSuspended(false);
+    } finally {
+      setIsLoading(false);
     }
-    setUserProfile(mockProfile);
-    setIsAdmin(effectiveRole === 'admin');
-    setIsSuspended(false);
-    setIsLoading(false);
   };
 
   const signOut = async () => {
-    localStorage.removeItem('cinesphere_simulated_user');
-    localStorage.removeItem('kazinga_owner_admin_session');
+    try {
+      localStorage.removeItem('cinesphere_simulated_user');
+      localStorage.removeItem('kazinga_owner_admin_session');
+    } catch (_) {}
     setUserProfile(null);
     setIsAdmin(false);
     setIsSuspended(false);
@@ -264,6 +216,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const getIdToken = async (): Promise<string | null> => {
+    const active = auth.currentUser || currentUser;
+    if (!active) return null;
+    try {
+      return await active.getIdToken();
+    } catch {
+      return null;
+    }
+  };
+
   return (
     <AuthContext.Provider value={{
       currentUser,
@@ -274,7 +236,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithGoogle,
       simulateSignIn,
       signOut,
-      refreshProfile
+      refreshProfile,
+      getIdToken
     }}>
       {children}
     </AuthContext.Provider>

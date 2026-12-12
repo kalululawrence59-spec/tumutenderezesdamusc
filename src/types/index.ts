@@ -7,7 +7,8 @@ export type MusicCategory =
   | 'Youth Praise'
   | 'Youth & Praise'
   | 'Instrumental Worship'
-  | 'Sermon Melodies';
+  | 'Sermon Melodies'
+  | 'Sermons';
 
 // Alias for backwards-compatibility
 export type GenreType = MusicCategory | 'Action' | 'Comedy' | 'Horror' | 'Sci-Fi' | 'Drama' | 'Thriller';

@@ -33,7 +33,21 @@ export const MovieCard: React.FC<MovieCardProps> = ({
   const resolvedVariant: 'music' | 'video' =
     variant || (movie.mediaType === 'audio' ? 'music' : 'video');
 
-  const artistName = movie.artistOrChoir || movie.director || 'SDA Choir';
+  const isSermon =
+    (movie.genre || '').toLowerCase() === 'sermons' ||
+    (movie.category || '').toLowerCase() === 'sermons';
+  const artistName =
+    movie.artistOrChoir || movie.director || (isSermon ? 'SDA Pastor' : 'SDA Choir');
+
+  const formatSermonDate = (iso?: string, yr?: number) => {
+    if (iso) {
+      const d = new Date(iso);
+      if (!Number.isNaN(d.getTime())) {
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+    }
+    return yr ? String(yr) : '';
+  };
 
   const formatDurationLabel = (mins?: number) => {
     const safeMins = typeof mins === 'number' && mins > 0 ? Math.round(mins) : 4;
@@ -203,7 +217,9 @@ export const MovieCard: React.FC<MovieCardProps> = ({
             {artistName}
           </p>
           <p className="text-[11px] text-slate-400 truncate tabular-nums">
-            {movie.genre} · {movie.durationMinutes}m
+            {isSermon
+              ? `${formatSermonDate(movie.createdAt, movie.releaseYear) || 'Sermon'} · ${movie.durationMinutes}m`
+              : `${movie.genre} · ${movie.durationMinutes}m`}
           </p>
         </div>
 

@@ -94,10 +94,12 @@ import {
 
 interface AdminDashboardProps {
   initialTab?: 'content' | 'users' | 'analytics' | 'database' | 'ads';
+  initialGenre?: GenreType;
 }
 
-export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'content' }) => {
-  const { isAdmin, userProfile, currentUser, signInWithGoogle } = useAuth();
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'content', initialGenre }) => {
+  const { isAdmin, currentUser, signInWithGoogle } = useAuth();
+  const verifiedAdmin = isAdmin && Boolean(currentUser);
   const {
     movies,
     allMovies,
@@ -134,6 +136,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
       setActiveTab(initialTab);
     }
   }, [initialTab]);
+
+  useEffect(() => {
+    if (initialGenre) {
+      setFormGenre(initialGenre);
+    }
+  }, [initialGenre]);
   const [usersList, setUsersList] = useState<UserProfile[]>([]);
   const [loadingUsers, setLoadingUsers] = useState<boolean>(false);
   const [userSearch, setUserSearch] = useState<string>('');
@@ -180,9 +188,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
   const [formLyrics, setFormLyrics] = useState('');
   const [formMediaType, setFormMediaType] = useState<'video' | 'audio'>('video');
   const [formIsSabbathSpecial, setFormIsSabbathSpecial] = useState<boolean>(false);
-  const [formGenre, setFormGenre] = useState<GenreType>('Choirs & Choral');
+  const [formGenre, setFormGenre] = useState<GenreType>(initialGenre || 'Choirs & Choral');
+  const [formUploadDate, setFormUploadDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [formDescription, setFormDescription] = useState('');
-  const [formYear, setFormYear] = useState<number>(2025);
+  const [formYear, setFormYear] = useState<number>(new Date().getFullYear());
   const [formDuration, setFormDuration] = useState<number>(5);
   const [formMaturity, setFormMaturity] = useState('All Ages');
   const [formRating, setFormRating] = useState<number>(9.5);
@@ -193,6 +202,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
   const [formCast, setFormCast] = useState('');
   const [formDirector, setFormDirector] = useState('');
   const [formIsFeatured, setFormIsFeatured] = useState<boolean>(false);
+
+  const isSermonForm = formGenre === 'Sermons';
 
   // Listen for "Generate / Attach Link" clicked from the Top-of-Device Persistent Upload Bar
   useEffect(() => {
@@ -281,8 +292,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
   };
 
   const handleSaveStreamEdit = async () => {
-    if (!isAdmin) {
-      setEditMsg({ type: 'error', text: 'Unauthorized: Only administrators can modify video streams.' });
+    if (!verifiedAdmin || !currentUser) {
+      setEditMsg({ type: 'error', text: 'Unauthorized: Only verified administrators signed in with Google can modify streams.' });
       return;
     }
     if (!editingMovie) return;
@@ -334,9 +345,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
     }
   };
 
-  // Device Image Upload Handlers (Uploads directly to Firebase Storage in JPG, JPEG, PNG, WEBP)
+  // Device Image Upload Handlers (Uploads directly to Firebase Storage or Verified Admin App Server)
   const handlePosterFileSelect = async (file: File) => {
     setUploadError(null);
+    if (!verifiedAdmin || !currentUser) {
+      setUploadError('Forbidden: Only verified administrators signed in with Google can upload cover artwork.');
+      return;
+    }
     if (!isSupportedImageFile(file) && !file.type.startsWith('image/')) {
       setUploadError('Unsupported cover image format. Please choose a JPG, JPEG, PNG, or WEBP image.');
       return;
@@ -347,19 +362,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
       let uploadedUrl = '';
       let storagePath = '';
       let usedServerFallback = false;
-      if (currentUser) {
-        try {
-          const res = await uploadCoverImageToFirebaseStorage(file, (pct) => setPosterUploadProgress(pct));
-          uploadedUrl = res.imageUrl;
-          storagePath = res.storagePath;
-        } catch (fbErr: any) {
-          if (!isFirebaseStorageUnavailableError(fbErr)) throw fbErr;
-          usedServerFallback = true;
-          const res = await uploadDeviceImage(file, (pct) => setPosterUploadProgress(pct));
-          uploadedUrl = res.imageUrl;
-          storagePath = res.storagePath || '';
-        }
-      } else {
+      try {
+        const res = await uploadCoverImageToFirebaseStorage(file, (pct) => setPosterUploadProgress(pct));
+        uploadedUrl = res.imageUrl;
+        storagePath = res.storagePath;
+      } catch (fbErr: any) {
+        if (!isFirebaseStorageUnavailableError(fbErr)) throw fbErr;
+        usedServerFallback = true;
         const res = await uploadDeviceImage(file, (pct) => setPosterUploadProgress(pct));
         uploadedUrl = res.imageUrl;
         storagePath = res.storagePath || '';
@@ -375,8 +384,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
       setUploadSuccess(
         keepImageInBackground
           ? 'Album cover uploaded and applied to Artwork & Website Background!'
-          : usedServerFallback || !currentUser
-            ? 'Album cover saved to Temporary App Server Storage (active on this running server).'
+          : usedServerFallback
+            ? 'Album cover saved to Verified Cloud & App Server Storage.'
             : 'Album cover uploaded to Permanent Firebase Cloud Storage!'
       );
     } catch (err: any) {
@@ -388,6 +397,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
 
   const handleBackdropFileSelect = async (file: File) => {
     setUploadError(null);
+    if (!verifiedAdmin || !currentUser) {
+      setUploadError('Forbidden: Only verified administrators signed in with Google can upload backdrop artwork.');
+      return;
+    }
     if (!isSupportedImageFile(file) && !file.type.startsWith('image/')) {
       setUploadError('Unsupported backdrop image format. Please choose a JPG, JPEG, PNG, or WEBP image.');
       return;
@@ -397,17 +410,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
     try {
       let uploadedUrl = '';
       let usedServerFallback = false;
-      if (currentUser) {
-        try {
-          const res = await uploadCoverImageToFirebaseStorage(file, (pct) => setBackdropUploadProgress(pct));
-          uploadedUrl = res.imageUrl;
-        } catch (fbErr: any) {
-          if (!isFirebaseStorageUnavailableError(fbErr)) throw fbErr;
-          usedServerFallback = true;
-          const res = await uploadDeviceImage(file, (pct) => setBackdropUploadProgress(pct));
-          uploadedUrl = res.imageUrl;
-        }
-      } else {
+      try {
+        const res = await uploadCoverImageToFirebaseStorage(file, (pct) => setBackdropUploadProgress(pct));
+        uploadedUrl = res.imageUrl;
+      } catch (fbErr: any) {
+        if (!isFirebaseStorageUnavailableError(fbErr)) throw fbErr;
+        usedServerFallback = true;
         const res = await uploadDeviceImage(file, (pct) => setBackdropUploadProgress(pct));
         uploadedUrl = res.imageUrl;
       }
@@ -419,8 +427,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
         await setWebsiteBackground(uploadedUrl);
       }
       setUploadSuccess(
-        usedServerFallback || !currentUser
-          ? 'Backdrop image saved to Temporary App Server Storage (active on this running server)!'
+        usedServerFallback
+          ? 'Backdrop image saved to Verified Cloud & App Server Storage!'
           : 'Backdrop image uploaded to Permanent Firebase Cloud Storage!'
       );
     } catch (err: any) {
@@ -431,6 +439,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
   };
 
   const handleWebsiteBgFileSelect = async (file: File) => {
+    if (!verifiedAdmin || !currentUser) {
+      setUploadError('Forbidden: Only verified administrators signed in with Google can update the website background.');
+      return;
+    }
     setIsUploadingWebsiteBg(true);
     try {
       await startBackgroundImageUpload(
@@ -458,6 +470,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
     setUploadError(null);
     setUploadSuccess(null);
     setLastPublishedTrack(null);
+    if (!verifiedAdmin || !currentUser) {
+      setUploadError('Forbidden: Only verified administrators signed in with Google can upload media.');
+      return;
+    }
 
     const ext = file.name.split('.').pop()?.toLowerCase() || '';
     const isAudio = isSupportedAudioFile(file);
@@ -594,6 +610,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
   // Step 1 in Local File Mode: Finish High-Speed Resumable Upload First (with auto-resume on network disconnect)
   const handleStartResumableFileUpload = async (forceRestartFromZero: boolean = false) => {
     if (!selectedFile) return;
+    if (!verifiedAdmin || !currentUser) {
+      setUploadError('Forbidden: Only verified administrators signed in with Google can upload media.');
+      return;
+    }
 
     setIsFileUploading(true);
     setUploadError(null);
@@ -742,6 +762,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
 
   // Fetch registered users for user management tab
   const fetchUsers = async () => {
+    if (!verifiedAdmin || !currentUser) return;
     setLoadingUsers(true);
     try {
       const usersRef = collection(db, 'users');
@@ -802,10 +823,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
   };
 
   useEffect(() => {
-    if (isAdmin && activeTab === 'users') {
+    if (verifiedAdmin && activeTab === 'users') {
       fetchUsers();
     }
-  }, [isAdmin, activeTab]);
+  }, [verifiedAdmin, activeTab]);
 
   // Load a saved draft into the form to resume editing or publish
   const loadDraftIntoForm = (draft: Movie) => {
@@ -818,6 +839,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
     setFormMediaType(draft.mediaType || 'video');
     setFormIsSabbathSpecial(Boolean(draft.isSabbathSpecial));
     setFormGenre(draft.genre);
+    if (draft.createdAt && draft.createdAt.includes('T')) {
+      setFormUploadDate(draft.createdAt.split('T')[0]);
+    }
     setFormDescription(draft.description);
     setFormYear(draft.releaseYear);
     setFormDuration(draft.durationMinutes);
@@ -843,8 +867,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
     setUploadError(null);
     setUploadSuccess(null);
 
-    if (!isAdmin) {
-      setUploadError('Forbidden: Only administrators can save song drafts.');
+    if (!verifiedAdmin || !currentUser) {
+      setUploadError('Forbidden: Only verified administrators signed in with Google can save drafts.');
       return;
     }
 
@@ -865,11 +889,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
       websiteBackgroundUrl ||
       sdaChoirHero;
 
+    const todayIsoDate = new Date().toISOString().split('T')[0];
+    const resolvedCreatedAt =
+      formUploadDate && formUploadDate !== todayIsoDate
+        ? new Date(`${formUploadDate}T12:00:00Z`).toISOString()
+        : new Date().toISOString();
+
     setIsUploading(true);
     try {
-      const draftPayload: Omit<Movie, 'id' | 'createdAt'> = {
+      const draftPayload: Omit<Movie, 'id' | 'createdAt'> & { createdAt?: string } = {
         title: draftTitle,
-        artistOrChoir: formArtistOrChoir.trim() || 'SDA Choir',
+        artistOrChoir: formArtistOrChoir.trim() || (isSermonForm ? 'SDA Pastor' : 'SDA Choir'),
         ...(formAlbum.trim() ? { album: formAlbum.trim() } : {}),
         hymnNumber: formHymnNumber.trim() ? formHymnNumber.trim() : undefined,
         lyrics: formLyrics.trim() || undefined,
@@ -877,6 +907,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
         isSabbathSpecial: formIsSabbathSpecial,
         description: draftDescription,
         genre: formGenre,
+        category: formGenre,
         releaseYear: Number(formYear),
         durationMinutes: Number(formDuration),
         maturityRating: formMaturity,
@@ -885,12 +916,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
         backdropUrl: fallbackBackdrop,
         videoUrl: draftVideoUrl,
         trailerUrl: formTrailerUrl.trim() || draftVideoUrl,
-        cast: formCast.trim() || formArtistOrChoir.trim() || 'SDA Choral Society',
-        director: formDirector.trim() || 'Adventist Choir Director',
+        cast: formCast.trim() || formArtistOrChoir.trim() || (isSermonForm ? 'SDA Pastoral Ministry' : 'SDA Choral Society'),
+        director: formDirector.trim() || formArtistOrChoir.trim() || (isSermonForm ? 'SDA Pastoral Ministry' : 'Adventist Choir Director'),
         isFeatured: formIsFeatured,
         isDraft: true,
         allowDownload: true,
-        uploadedBy: currentUser?.uid || userProfile?.id || 'admin',
+        createdAt: resolvedCreatedAt,
+        uploadedBy: currentUser.uid,
         ...(sourceFileName.trim() ? { sourceFileName: sourceFileName.trim() } : {})
       };
 
@@ -937,13 +969,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
     setUploadSuccess(null);
     setLastPublishedTrack(null);
 
-    if (!isAdmin) {
-      setUploadError('Forbidden: Only verified administrators can upload music.');
-      return;
-    }
-
-    if (!currentUser && uploadDestination === 'firebase' && !isFirestoreWriteQuotaExhausted()) {
-      setUploadError(`Please click "Sign in with Google" (${BOOTSTRAP_ADMIN_EMAIL}) above before publishing to Firebase Cloud Storage.`);
+    if (!verifiedAdmin || !currentUser) {
+      setUploadError('Forbidden: Only verified administrators signed in with Google can upload music or sermons.');
       return;
     }
 
@@ -962,7 +989,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
       return;
     }
 
-    const finalDescription = formDescription.trim() || `${trackTitle} – Seventh-day Adventist sacred praise and worship music.`;
+    const finalDescription =
+      formDescription.trim() ||
+      (isSermonForm
+        ? `${trackTitle} – Seventh-day Adventist sermon and pastoral Bible message.`
+        : `${trackTitle} – Seventh-day Adventist sacred praise and worship music.`);
     setIsUploading(true);
 
     try {
@@ -1073,9 +1104,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
       if (!fallbackPoster) fallbackPoster = sdaHymnalCover;
       if (!fallbackBackdrop) fallbackBackdrop = fallbackPoster || sdaChoirHero;
 
-      const moviePayload: Omit<Movie, 'id' | 'createdAt'> = {
+      const todayIsoDate = new Date().toISOString().split('T')[0];
+      const resolvedCreatedAt =
+        formUploadDate && formUploadDate !== todayIsoDate
+          ? new Date(`${formUploadDate}T12:00:00Z`).toISOString()
+          : new Date().toISOString();
+
+      const moviePayload: Omit<Movie, 'id' | 'createdAt'> & { createdAt?: string } = {
         title: trackTitle,
-        artistOrChoir: formArtistOrChoir.trim() || 'SDA Choir',
+        artistOrChoir: formArtistOrChoir.trim() || (isSermonForm ? 'SDA Pastor' : 'SDA Choir'),
         ...(formAlbum.trim() ? { album: formAlbum.trim() } : {}),
         hymnNumber: formHymnNumber.trim() ? formHymnNumber.trim() : undefined,
         lyrics: formLyrics.trim() || undefined,
@@ -1093,12 +1130,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
         videoUrl: finalMediaUrl,
         ...(detectedMediaType === 'audio' ? { audioUrl: finalMediaUrl } : {}),
         trailerUrl: formTrailerUrl.trim() || finalMediaUrl,
-        cast: formCast.trim() || formArtistOrChoir.trim() || 'SDA Choral Society',
-        director: formDirector.trim() || 'Adventist Choir Director',
+        cast: formCast.trim() || formArtistOrChoir.trim() || (isSermonForm ? 'SDA Pastoral Ministry' : 'SDA Choral Society'),
+        director: formDirector.trim() || formArtistOrChoir.trim() || (isSermonForm ? 'SDA Pastoral Ministry' : 'Adventist Choir Director'),
         isFeatured: formIsFeatured,
         isDraft: false,
         allowDownload: true,
-        uploadedBy: currentUser?.uid || userProfile?.id || 'admin',
+        createdAt: resolvedCreatedAt,
+        uploadedBy: currentUser.uid,
         ...(finalSourceName ? { sourceFileName: finalSourceName } : {}),
         ...(finalStoragePath ? { storagePath: finalStoragePath } : {}),
         ...(posterStoragePath ? { coverStoragePath: posterStoragePath } : {}),
@@ -1143,6 +1181,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
       setFormLyrics('');
       setFormMediaType('audio');
       setFormIsSabbathSpecial(false);
+      setFormUploadDate(new Date().toISOString().split('T')[0]);
       setFormDescription('');
       setFormCast('');
       setFormDirector('');
@@ -1185,6 +1224,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
 
   // Toggle user role
   const handleToggleRole = async (targetUser: UserProfile) => {
+    if (!verifiedAdmin || !currentUser) return;
     const newRole = targetUser.role === 'admin' ? 'viewer' : 'admin';
     setUsersList(prev => prev.map(u => u.id === targetUser.id ? { ...u, role: newRole } : u));
 
@@ -1212,6 +1252,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
 
   // Toggle user account status (suspend / activate)
   const handleToggleStatus = async (targetUser: UserProfile) => {
+    if (!verifiedAdmin || !currentUser) return;
     const newStatus = targetUser.status === 'active' ? 'suspended' : 'active';
     setUsersList(prev => prev.map(u => u.id === targetUser.id ? { ...u, status: newStatus } : u));
 
@@ -1228,9 +1269,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
     }
   };
 
-  // Preset quick fill for sacred music testing
-  const applyPreset = (type: 'choir' | 'quartet' | 'hymn') => {
-    if (type === 'choir') {
+  // Preset quick fill for sacred music and sermons
+  const applyPreset = (type: 'choir' | 'quartet' | 'hymn' | 'sermon') => {
+    if (type === 'sermon') {
+      setFormTitle('');
+      setFormArtistOrChoir('');
+      setFormAlbum('');
+      setFormHymnNumber('');
+      setFormGenre('Sermons');
+      setFormMediaType('audio');
+      setFormIsSabbathSpecial(true);
+      setFormUploadDate(new Date().toISOString().split('T')[0]);
+      setFormDescription('');
+      setFormYear(new Date().getFullYear());
+      setFormDuration(35);
+      setFormRating(9.8);
+      setFormMaturity('All Ages');
+      setFormCast('');
+      setFormDirector('');
+      setFormIsFeatured(false);
+      setUploadSuccess('Sermon upload template selected! Add the sermon title, speaker/pastor, description, thumbnail, and audio or video file.');
+    } else if (type === 'choir') {
       setFormTitle('Kwetu Pazuri (Heaven Is Our Home)');
       setFormArtistOrChoir('Ambassadors of Christ Choir');
       setFormHymnNumber('SDAH 420');
@@ -1290,8 +1349,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
     }
   };
 
-  // If user is not admin
-  if (!isAdmin) {
+  // If user is not a verified Firebase Auth admin
+  if (!verifiedAdmin || !currentUser) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-20 text-center space-y-6">
         <div className="w-16 h-16 rounded-2xl bg-red-950/40 border border-red-800/50 flex items-center justify-center mx-auto text-red-400">
@@ -1493,7 +1552,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
 
               {/* Sample Autocomplete Presets */}
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[10px] text-zinc-500 uppercase font-bold mr-1">Presets:</span>
+                <span className="text-[10px] text-zinc-500 uppercase font-bold mr-1">Quick Mode:</span>
+                <button
+                  type="button"
+                  onClick={() => applyPreset('sermon')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition border ${
+                    isSermonForm
+                      ? 'bg-amber-400 text-black border-amber-400'
+                      : 'bg-blue-600/20 hover:bg-blue-600/35 border-blue-400/40 text-blue-200'
+                  }`}
+                >
+                  + Upload Sermon
+                </button>
                 <button
                   type="button"
                   onClick={() => applyPreset('choir')}
@@ -1519,32 +1589,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
             </div>
 
             {/* Auth Cloud Sync Status Banner */}
-            {currentUser ? (
-              <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-center justify-between text-xs text-emerald-300">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                  <span>Cloud Sync Active: Authenticated as <strong>{currentUser.email}</strong></span>
-                </div>
-                <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-mono">Firestore Live</span>
+            <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-center justify-between text-xs text-emerald-300">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>Verified Admin Session: Authenticated as <strong>{currentUser.email}</strong></span>
               </div>
-            ) : (
-              <div className="p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-200">
-                <div className="flex items-start gap-2.5">
-                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-amber-100">Local Admin Preview Mode</p>
-                    <p className="text-[11px] text-amber-300/80">To publish directly to your live Firestore database, sign in with your Google account ({BOOTSTRAP_ADMIN_EMAIL}).</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => signInWithGoogle().catch(() => {})}
-                  className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-black font-semibold rounded-xl text-xs shrink-0 transition"
-                >
-                  Sign in with Google
-                </button>
-              </div>
-            )}
+              <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-mono">Firestore Live</span>
+            </div>
 
             {uploadSuccess && (
               <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-emerald-300">
@@ -1945,8 +1996,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
                         <Music className="w-5 h-5" />
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-white">🎵 Sacred Audio Track</p>
-                        <p className="text-[11px] text-zinc-400">Plays MP3/WAV/M4A/AAC with vinyl cover & equalizer</p>
+                        <p className="text-xs font-bold text-white">
+                          {isSermonForm ? '🎙️ Audio Sermon' : '🎵 Sacred Audio Track'}
+                        </p>
+                        <p className="text-[11px] text-zinc-400">Plays MP3/WAV/M4A/AAC in audio player with artwork</p>
                       </div>
                     </button>
 
@@ -1965,7 +2018,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
                         <Video className="w-5 h-5" />
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-white">🎬 Music Video</p>
+                        <p className="text-xs font-bold text-white">
+                          {isSermonForm ? '🎬 Video Sermon' : '🎬 Music Video'}
+                        </p>
                         <p className="text-[11px] text-zinc-400">Plays full video in HD player</p>
                       </div>
                     </button>
@@ -1973,30 +2028,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
                 </div>
               </div>
 
-              {/* 2. TRACK INFORMATION */}
+              {/* 2. TRACK / SERMON INFORMATION */}
               <div className="space-y-4 pt-2">
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-white font-bold text-[11px] uppercase tracking-wider">
-                    Step 2: Song Details
+                    {isSermonForm ? 'Step 2: Sermon Details' : 'Step 2: Song Details'}
                   </span>
                 </div>
 
                 {/* Title & Category */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="sm:col-span-2 space-y-1.5">
-                    <label className="text-xs font-semibold text-zinc-300">Song / Hymn Title *</label>
+                    <label className="text-xs font-semibold text-zinc-300">
+                      {isSermonForm ? 'Sermon Title *' : 'Song / Hymn Title *'}
+                    </label>
                     <input
                       type="text"
                       required
                       value={formTitle}
                       onChange={(e) => setFormTitle(e.target.value)}
-                      placeholder="e.g. Kwetu Pazuri (Heaven Is Our Home)"
+                      placeholder={isSermonForm ? 'e.g. Hope in the Last Days (Revelation 14)' : 'e.g. Kwetu Pazuri (Heaven Is Our Home)'}
                       className="w-full bg-black/40 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-zinc-300">Adventist Category *</label>
+                    <label className="text-xs font-semibold text-zinc-300">Content Category *</label>
                     <select
                       value={formGenre}
                       onChange={(e) => setFormGenre(e.target.value as GenreType)}
@@ -2008,14 +2065,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
                       <option value="Youth Praise">Youth Praise</option>
                       <option value="Choirs & Choral">Choirs & Choral</option>
                       <option value="Acapella & Quartets">Acapella & Quartets</option>
+                      <option value="Instrumental Worship">Instrumental Worship</option>
+                      <option value="Sermon Melodies">Sermon Melodies</option>
+                      <option value="Sermons">Sermons</option>
                     </select>
                   </div>
                 </div>
 
-                {/* Choir / Artist & Hymn # */}
+                {/* Choir / Speaker & Hymn # or Upload Date */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="sm:col-span-2 space-y-1.5">
-                    <label className="text-xs font-semibold text-zinc-300">Performing Choir / Quartet / Artist *</label>
+                    <label className="text-xs font-semibold text-zinc-300">
+                      {isSermonForm ? 'Speaker / Pastor Name *' : 'Performing Choir / Quartet / Artist *'}
+                    </label>
                     <input
                       type="text"
                       required
@@ -2024,31 +2086,57 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
                         setFormArtistOrChoir(e.target.value);
                         if (!formCast.trim()) setFormCast(e.target.value);
                       }}
-                      placeholder="e.g. Ambassadors of Christ Choir, Heritage Quartet, Golden Bells"
+                      placeholder={
+                        isSermonForm
+                          ? 'e.g. Pr. Mark Finley, Pr. Dwight Nelson, Pr. Robert Costa'
+                          : 'e.g. Ambassadors of Christ Choir, Heritage Quartet, Golden Bells'
+                      }
                       className="w-full bg-black/40 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-zinc-300">Hymn # (Optional)</label>
-                    <input
-                      type="text"
-                      value={formHymnNumber}
-                      onChange={(e) => setFormHymnNumber(e.target.value)}
-                      placeholder="e.g. SDAH 100 or NZK 112"
-                      className="w-full bg-black/40 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500 font-mono text-[11px]"
-                    />
-                  </div>
+                  {isSermonForm ? (
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-zinc-300">Upload / Sermon Date *</label>
+                      <input
+                        type="date"
+                        value={formUploadDate}
+                        onChange={(e) => {
+                          setFormUploadDate(e.target.value);
+                          const yr = Number(e.target.value.split('-')[0]);
+                          if (yr >= 1950 && yr <= 2035) setFormYear(yr);
+                        }}
+                        className="w-full bg-black/40 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-zinc-300">Hymn # (Optional)</label>
+                      <input
+                        type="text"
+                        value={formHymnNumber}
+                        onChange={(e) => setFormHymnNumber(e.target.value)}
+                        placeholder="e.g. SDAH 100 or NZK 112"
+                        className="w-full bg-black/40 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500 font-mono text-[11px]"
+                      />
+                    </div>
+                  )}
                 </div>
 
-                {/* Album / Collection Name (Searchable) */}
+                {/* Album / Series Name (Searchable) */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-zinc-300">Album / Collection Name (Optional)</label>
+                  <label className="text-xs font-semibold text-zinc-300">
+                    {isSermonForm ? 'Sermon Series / Camp Meeting (Optional)' : 'Album / Collection Name (Optional)'}
+                  </label>
                   <input
                     type="text"
                     value={formAlbum}
                     onChange={(e) => setFormAlbum(e.target.value)}
-                    placeholder="e.g. Kwetu Pazuri Vol. 11, Sabbath Vespers Collection, Camp Meeting 2026"
+                    placeholder={
+                      isSermonForm
+                        ? 'e.g. Hope for Today Series, Camp Meeting 2026, Sabbath Vespers'
+                        : 'e.g. Kwetu Pazuri Vol. 11, Sabbath Vespers Collection, Camp Meeting 2026'
+                    }
                     className="w-full bg-black/40 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
                   />
                 </div>
@@ -2066,29 +2154,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
                   </label>
                 </div>
 
-                {/* Hymnal Lyrics */}
+                {/* Hymnal Lyrics or Sermon Notes */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
                     <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Sing-Along Hymn Lyrics & Stanzas (Optional)</span>
+                    <span>
+                      {isSermonForm
+                        ? 'Sermon Scripture Notes / Study Outline (Optional)'
+                        : 'Sing-Along Hymn Lyrics & Stanzas (Optional)'}
+                    </span>
                   </label>
                   <textarea
                     rows={3}
                     value={formLyrics}
                     onChange={(e) => setFormLyrics(e.target.value)}
-                    placeholder="Paste hymn stanzas and verses here for worshippers to sing along in the player drawer..."
+                    placeholder={
+                      isSermonForm
+                        ? 'Paste key Bible verses or sermon notes here for listeners...'
+                        : 'Paste hymn stanzas and verses here for worshippers to sing along in the player drawer...'
+                    }
                     className="w-full bg-black/40 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500 font-mono text-[11px] resize-none leading-relaxed"
                   />
                 </div>
 
                 {/* Description */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-zinc-300">Description / Inspiration (Optional)</label>
+                  <label className="text-xs font-semibold text-zinc-300">
+                    {isSermonForm ? 'Sermon Description *' : 'Description / Inspiration (Optional)'}
+                  </label>
                   <input
                     type="text"
+                    required={isSermonForm}
                     value={formDescription}
                     onChange={(e) => setFormDescription(e.target.value)}
-                    placeholder="e.g. Sacred anthem about the blessed hope of New Jerusalem."
+                    placeholder={
+                      isSermonForm
+                        ? 'e.g. Sabbath sermon exploring Revelation 14 and faithfulness in Christ.'
+                        : 'e.g. Sacred anthem about the blessed hope of New Jerusalem.'
+                    }
                     className="w-full bg-black/40 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
                   />
                 </div>
@@ -2114,10 +2217,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
                     <ImageIcon className="w-4 h-4 text-amber-400" />
                     <div>
                       <h4 className="text-xs font-bold text-white">
-                        Album Cover Artwork & Background (JPG, JPEG, PNG, WEBP)
+                        {isSermonForm
+                          ? 'Custom Sermon Thumbnail Artwork & Background (JPG, JPEG, PNG, WEBP)'
+                          : 'Album Cover Artwork & Background (JPG, JPEG, PNG, WEBP)'}
                       </h4>
                       <p className="text-[11px] text-zinc-400">
-                        Upload album cover artwork directly from your phone to Firebase Storage.
+                        {isSermonForm
+                          ? 'Upload custom sermon thumbnail artwork directly to Firebase Storage.'
+                          : 'Upload album cover artwork directly from your phone to Firebase Storage.'}
                       </p>
                     </div>
                   </div>
@@ -2134,11 +2241,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Album Cover Poster Image */}
+                  {/* Album Cover / Sermon Thumbnail Poster Image */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-semibold text-zinc-300">
-                        Album Cover Image
+                        {isSermonForm ? 'Custom Thumbnail Image' : 'Album Cover Image'}
                       </label>
                       <label className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer flex items-center gap-1.5 transition shadow">
                         <Upload className="w-3.5 h-3.5" />
@@ -2640,7 +2747,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
       {activeTab === 'analytics' && (
         <div className="space-y-6">
           {/* Inventory Summary Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             <div className="p-5 bg-[#121824] border border-white/10 rounded-2xl space-y-1">
               <span className="text-xs font-semibold text-zinc-400">Published Live</span>
               <p className="text-2xl font-black text-white">{movies.length}</p>
@@ -2660,6 +2767,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'co
             <div className="p-5 bg-[#121824] border border-white/10 rounded-2xl space-y-1">
               <span className="text-xs font-semibold text-emerald-400">Hymns & Vespers</span>
               <p className="text-2xl font-black text-white">{allMovies.filter(m => m.genre === 'Hymns & Vespers').length}</p>
+            </div>
+            <div className="p-5 bg-[#121824] border border-blue-500/25 rounded-2xl space-y-1">
+              <span className="text-xs font-semibold text-blue-400">Sermons</span>
+              <p className="text-2xl font-black text-white">{allMovies.filter(m => m.genre === 'Sermons').length}</p>
             </div>
           </div>
 

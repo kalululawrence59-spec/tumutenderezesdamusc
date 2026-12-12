@@ -1,0 +1,68 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Global Safety Net: Default-deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Verified Admin identity matching Firestore rules (verified bootstrap email or /admins/{uid})
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'kalululawrence59@gmail.com' && request.auth.token.email_verified == true) ||
+        firestore.exists(/databases/ai-studio-7774547c-04a7-47fb-8f8f-b10af72bb34e/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isAudioOrVideoUpload() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 524288000 &&
+        (
+          request.resource.contentType.matches('audio/.*') ||
+          request.resource.contentType.matches('video/.*') ||
+          request.resource.contentType == 'application/octet-stream'
+        );
+    }
+
+    function isCoverImageUpload() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 15728640 &&
+        request.resource.contentType.matches('image/.*');
+    }
+
+    // Audio music tracks & audio sermons
+    match /music/{allFiles=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isAudioOrVideoUpload();
+      allow delete: if isAdmin();
+    }
+
+    // Video tracks & video sermons
+    match /movies/{allFiles=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isAudioOrVideoUpload();
+      allow delete: if isAdmin();
+    }
+
+    // Dedicated sermons storage path (audio or video)
+    match /sermons/{allFiles=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isAudioOrVideoUpload();
+      allow delete: if isAdmin();
+    }
+
+    // Cover artwork for music, videos, and sermons
+    match /covers/{allFiles=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isCoverImageUpload();
+      allow delete: if isAdmin();
+    }
+  }
+}

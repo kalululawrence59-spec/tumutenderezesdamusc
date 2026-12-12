@@ -27,7 +27,8 @@ export const WatchlistPage: React.FC<WatchlistPageProps> = ({ onBrowse }) => {
     'Choirs & Choral',
     'Acapella & Quartets',
     'Hymns & Vespers',
-    'Youth & Praise'
+    'Youth & Praise',
+    'Sermons'
   ];
 
   const matchesWatchlistGenre = (m: Movie) => {

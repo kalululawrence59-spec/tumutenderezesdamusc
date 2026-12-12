@@ -42,7 +42,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   onOpenWebsiteModal,
   onOpenSignIn
 }) => {
-  const { userProfile, isAdmin, signOut } = useAuth();
+  const { userProfile, currentUser, isAdmin, signOut } = useAuth();
+  const canAccessAdmin = isAdmin && Boolean(currentUser);
   const { watchlist, selectedGenre, activeMovie } = useMovies();
 
   const primaryNav: Array<{
@@ -53,6 +54,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
     { id: 'home', label: 'Home', icon: Home },
     { id: 'music', label: 'Music', icon: Music },
     { id: 'videos', label: 'Videos', icon: Video },
+    { id: 'sermons', label: 'Sermons', icon: BookOpen },
     { id: 'genres', label: 'Gospel & Choirs', icon: Compass },
     { id: 'foryou', label: 'For You', icon: Sparkles },
     { id: 'community', label: 'Community', icon: Share2 }
@@ -63,7 +65,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
     { genre: 'Acapella & Quartets', label: 'Quartets & Acapella', icon: Disc },
     { genre: 'Hymns & Vespers', label: 'Hymns & Vespers', icon: BookOpen },
     { genre: 'Youth & Praise', label: 'Youth & Praise', icon: Sparkles },
-    { genre: 'Instrumental Worship', label: 'Instrumental Worship', icon: Music }
+    { genre: 'Instrumental Worship', label: 'Instrumental Worship', icon: Music },
+    { genre: 'Sermons', label: 'SDA Sermons', icon: BookOpen }
   ];
 
   return (
@@ -211,7 +214,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         </div>
 
         {/* Administrator Studio (Strictly Admin Only) */}
-        {isAdmin && (
+        {canAccessAdmin && (
           <div className="space-y-1 pt-2 border-t border-white/[0.06]">
             <p className="px-3 text-[11px] font-bold text-amber-400 tracking-wider uppercase mb-2 flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5" />

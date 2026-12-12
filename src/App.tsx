@@ -22,6 +22,7 @@ import { AdBanner } from './components/AdBanner';
 import { BackgroundUploadTray } from './components/BackgroundUploadTray';
 import { DailyBibleVerseWidget } from './components/DailyBibleVerseWidget';
 import { SabbathAlertSection } from './components/SabbathAlertSection';
+import { ConnectSocialSection } from './components/ConnectSocialSection';
 import { WebsiteLaunchModal } from './components/WebsiteLaunchModal';
 import { SettingsPage } from './components/SettingsPage';
 import {
@@ -57,6 +58,9 @@ const CommunityFeed = lazy(() =>
 );
 const AdminDashboard = lazy(() =>
   import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+const SermonsPage = lazy(() =>
+  import('./components/SermonsPage').then((m) => ({ default: m.SermonsPage }))
 );
 const VideoPlayerModal = lazy(() =>
   import('./components/VideoPlayerModal').then((m) => ({ default: m.VideoPlayerModal }))
@@ -108,6 +112,7 @@ function MainContent() {
     isExplicitAdminRoute ? 'admin' : 'home'
   );
   const [adminTab, setAdminTab] = useState<'content' | 'users' | 'analytics' | 'database' | 'ads'>('content');
+  const [adminInitialGenre, setAdminInitialGenre] = useState<GenreType | undefined>(undefined);
   const [legalPage, setLegalPage] = useState<'privacy' | 'terms' | 'about' | 'contact' | null>(null);
   const [websiteModalOpen, setWebsiteModalOpen] = useState(false);
   const [externalSignInOpen, setExternalSignInOpen] = useState(false);
@@ -139,7 +144,8 @@ function MainContent() {
   } = useMovies();
 
   const prevTabRef = useRef(currentTab);
-  const { isSuspended, isAdmin, isLoading } = useAuth();
+  const { isSuspended, isAdmin, isLoading, currentUser } = useAuth();
+  const verifiedAdmin = isAdmin && Boolean(currentUser);
   const [quotaPaused, setQuotaPaused] = useState<boolean>(() => isFirestoreWriteQuotaExhausted());
   const [quotaBannerDismissed, setQuotaBannerDismissed] = useState<boolean>(false);
 
@@ -156,7 +162,7 @@ function MainContent() {
     if (isLoading) return;
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get('tab');
-    if (isAdmin) {
+    if (verifiedAdmin) {
       if (tabParam === 'upload' || tabParam === 'admin') {
         setCurrentTab('admin');
         setAdminTab('content');
@@ -170,18 +176,18 @@ function MainContent() {
     } else if (currentTab === 'admin') {
       setCurrentTab('home');
     }
-  }, [movies, isAdmin, isLoading, currentTab]);
+  }, [movies, verifiedAdmin, isLoading, currentTab]);
 
   useEffect(() => {
     const handleAttachFromTopBar = () => {
-      if (isAdmin) {
+      if (verifiedAdmin) {
         setCurrentTab('admin');
         setAdminTab('content');
       }
     };
     window.addEventListener('kazinga-apply-uploaded-link', handleAttachFromTopBar);
     return () => window.removeEventListener('kazinga-apply-uploaded-link', handleAttachFromTopBar);
-  }, [isAdmin]);
+  }, [verifiedAdmin]);
 
   // Automatically minimize expanded player into the Floating Mini Player / Bottom Dock when switching tabs
   useEffect(() => {
@@ -209,12 +215,19 @@ function MainContent() {
   }
 
   // Real Firestore catalog categorization for Streaming Shelves
+  const isSermonItem = (m: Movie) =>
+    (m.genre || '').toLowerCase() === 'sermons' ||
+    (m.category || '').toLowerCase() === 'sermons';
+
   const sortedNewest = [...movies].sort(
     (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
   );
 
-  const audioCatalog = movies.filter(isAudioCatalogTrack);
-  const musicPool = audioCatalog.length > 0 ? audioCatalog : movies;
+  const sermonCatalog = sortedNewest.filter(isSermonItem);
+  const nonSermonCatalog = sortedNewest.filter((m) => !isSermonItem(m));
+
+  const audioCatalog = nonSermonCatalog.filter(isAudioCatalogTrack);
+  const musicPool = audioCatalog.length > 0 ? audioCatalog : nonSermonCatalog.length > 0 ? nonSermonCatalog : movies;
 
   const trendingMusic = [...musicPool]
     .sort(
@@ -229,8 +242,9 @@ function MainContent() {
     .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
     .slice(0, 12);
 
-  const videoCatalog = sortedNewest.filter((m) => !isAudioCatalogTrack(m));
-  const latestVideos = (videoCatalog.length > 0 ? videoCatalog : sortedNewest).slice(0, 8);
+  const videoCatalog = nonSermonCatalog.filter((m) => !isAudioCatalogTrack(m));
+  const latestVideos = (videoCatalog.length > 0 ? videoCatalog : nonSermonCatalog).slice(0, 8);
+  const latestSermons = sermonCatalog.slice(0, 8);
 
   const gospelPlaylists: Array<{
     genre: GenreType;
@@ -280,6 +294,13 @@ function MainContent() {
       subtitle: 'Prayer & scripture',
       icon: Music,
       accent: 'from-amber-600/25 to-[#0B1221] border-amber-500/30'
+    },
+    {
+      genre: 'Sermons',
+      title: 'Sermons',
+      subtitle: 'Pastoral messages',
+      icon: BookOpen,
+      accent: 'from-blue-600/35 to-[#0B1221] border-amber-400/35'
     }
   ];
 
@@ -421,14 +442,20 @@ function MainContent() {
                   </button>
                 </div>
 
-                <div className="flex gap-2.5 sm:grid sm:grid-cols-3 lg:grid-cols-6 overflow-x-auto pb-1 scrollbar-none -mx-3 px-3 sm:mx-0 sm:px-0">
+                <div className="flex gap-2.5 sm:grid sm:grid-cols-3 lg:grid-cols-7 overflow-x-auto pb-1 scrollbar-none -mx-3 px-3 sm:mx-0 sm:px-0">
                   {gospelPlaylists.map((item) => {
                     const Icon = item.icon;
                     const categoryTracks = movies.filter((m) => matchesWorshipGenre(m, item.genre));
                     return (
                       <div
                         key={item.genre}
-                        onClick={() => navigateToGenre(item.genre)}
+                        onClick={() => {
+                          if (item.genre === 'Sermons') {
+                            setCurrentTab('sermons');
+                          } else {
+                            navigateToGenre(item.genre);
+                          }
+                        }}
                         className={`group relative min-w-[148px] sm:min-w-0 rounded-2xl bg-gradient-to-br ${item.accent} border p-3.5 cursor-pointer hover:brightness-110 transition-all shadow-lg shadow-black/25 flex flex-col justify-between gap-3`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -488,7 +515,7 @@ function MainContent() {
                     <p className="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
                       Explore SDA Choirs, Quartets, and Hymns or upload tracks from the Admin Studio.
                     </p>
-                    {isAdmin && (
+                    {verifiedAdmin && (
                       <button
                         type="button"
                         onClick={() => {
@@ -552,6 +579,20 @@ function MainContent() {
                       />
                     </div>
                   )}
+
+                  {/* 7. Dedicated Latest Sermons Shelf (when sermons are uploaded) */}
+                  {latestSermons.length > 0 && (
+                    <div className="pt-3 border-t border-white/[0.07]">
+                      <MovieSection
+                        title="Latest Sermons"
+                        subtitle="Listen to or watch Sabbath sermons, Bible studies & evangelistic messages"
+                        movies={latestSermons}
+                        layout="shelf"
+                        viewAllLabel="All Sermons"
+                        onViewAll={() => setCurrentTab('sermons')}
+                      />
+                    </div>
+                  )}
                 </>
               )}
 
@@ -561,6 +602,9 @@ function MainContent() {
               {/* 8. Preserved Sabbath Alert & Daily Adventist Scripture */}
               <SabbathAlertSection />
               <DailyBibleVerseWidget />
+
+              {/* 9. Connect With Us / Official Social Media Channels */}
+              <ConnectSocialSection variant="homepage" />
             </div>
           )}
 
@@ -575,6 +619,13 @@ function MainContent() {
           {currentTab === 'videos' && (
             <Suspense fallback={<SectionLoadingFallback />}>
               <GenreExplorer mediaFilter="video" />
+            </Suspense>
+          )}
+
+          {/* TAB 3B: DEDICATED SERMONS PAGE */}
+          {currentTab === 'sermons' && (
+            <Suspense fallback={<SectionLoadingFallback />}>
+              <SermonsPage />
             </Suspense>
           )}
 
@@ -602,6 +653,7 @@ function MainContent() {
             <SettingsPage
               onNavigateTab={setCurrentTab}
               onOpenAdmin={(subTab) => {
+                setAdminInitialGenre(undefined);
                 setAdminTab(subTab);
                 setCurrentTab('admin');
               }}
@@ -624,10 +676,10 @@ function MainContent() {
             </Suspense>
           )}
 
-          {/* TAB 9: ADMIN DASHBOARD (Strictly Admin Only) */}
-          {currentTab === 'admin' && isAdmin && (
+          {/* TAB 9: ADMIN DASHBOARD (Strictly Verified Admin Only) */}
+          {currentTab === 'admin' && verifiedAdmin && (
             <Suspense fallback={<SectionLoadingFallback />}>
-              <AdminDashboard initialTab={adminTab} />
+              <AdminDashboard initialTab={adminTab} initialGenre={adminInitialGenre} />
             </Suspense>
           )}
         </main>
@@ -658,10 +710,11 @@ function MainContent() {
               <div className="flex items-center flex-wrap gap-4 text-xs font-medium">
                 <button type="button" onClick={() => setCurrentTab('music')} className="hover:text-amber-400 transition-colors">Music</button>
                 <button type="button" onClick={() => setCurrentTab('videos')} className="hover:text-amber-400 transition-colors">Videos</button>
+                <button type="button" onClick={() => setCurrentTab('sermons')} className="hover:text-amber-400 transition-colors">Sermons</button>
                 <button type="button" onClick={() => navigateToGenre('Choirs & Choral')} className="hover:text-amber-400 transition-colors">Gospel</button>
                 <button type="button" onClick={() => setCurrentTab('watchlist')} className="hover:text-amber-400 transition-colors">Favorites</button>
                 <button type="button" onClick={() => setCurrentTab('community')} className="hover:text-amber-400 transition-colors">Community</button>
-                {isAdmin && (
+                {verifiedAdmin && (
                   <button
                     type="button"
                     onClick={() => {
@@ -675,6 +728,8 @@ function MainContent() {
                 )}
               </div>
             </div>
+
+            <ConnectSocialSection variant="footer" />
 
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-5 border-t border-white/[0.06] text-[11px] text-slate-400">
               <p>© {new Date().getFullYear()} Tumutendereze SDA Music · Seventh-day Adventist Sacred Praise.</p>

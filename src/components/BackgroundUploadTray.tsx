@@ -18,6 +18,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { useMovies } from '../context/MovieContext';
+import { useAuth } from '../context/AuthContext';
 import {
   PersistentTopUploadSession,
   subscribeToPersistentUploads,
@@ -38,6 +39,9 @@ export const BackgroundUploadTray: React.FC = () => {
     resumeBackgroundUpload
   } = useMovies();
 
+  const { isAdmin, currentUser } = useAuth();
+  const verifiedAdmin = isAdmin && Boolean(currentUser);
+
   const [persistentSessions, setPersistentSessions] = useState<PersistentTopUploadSession[]>([]);
   const [isExpanded, setIsExpanded] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -49,6 +53,11 @@ export const BackgroundUploadTray: React.FC = () => {
   const [reselectTargetId, setReselectTargetId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!verifiedAdmin) {
+      setPersistentSessions([]);
+      return;
+    }
+
     // Subscribe to persistent top-of-device upload sessions (survives page refresh & tab navigation)
     const unsubscribe = subscribeToPersistentUploads((sessions) => {
       setPersistentSessions([...sessions]);
@@ -60,7 +69,7 @@ export const BackgroundUploadTray: React.FC = () => {
     return () => {
       unsubscribe();
     };
-  }, []);
+  }, [verifiedAdmin]);
 
   // Merge persistent video sessions + any image background tasks from MovieContext
   const mergedTasks = React.useMemo(() => {
@@ -132,7 +141,7 @@ export const BackgroundUploadTray: React.FC = () => {
     return list;
   }, [persistentSessions, backgroundUploads]);
 
-  if (mergedTasks.length === 0) {
+  if (!verifiedAdmin || mergedTasks.length === 0) {
     return null;
   }
 

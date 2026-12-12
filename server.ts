@@ -1,6 +1,7 @@
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { execSync, execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { initializeApp, getApps } from 'firebase/app';
@@ -21,6 +22,8 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const UPLOAD_DIR = path.join(__dirname, 'uploads', 'videos');
 const IMAGE_UPLOAD_DIR = path.join(__dirname, 'uploads', 'images');
+const BOOTSTRAP_ADMIN_EMAIL = 'kalululawrence59@gmail.com';
+const DEFAULT_ADSENSE_PUBLISHER_ID = 'pub-6914600970998193';
 
 // Ensure upload directories exist
 if (!fs.existsSync(UPLOAD_DIR)) {
@@ -30,12 +33,20 @@ if (!fs.existsSync(IMAGE_UPLOAD_DIR)) {
   fs.mkdirSync(IMAGE_UPLOAD_DIR, { recursive: true });
 }
 
+interface FirebaseAppletCfg {
+  apiKey?: string;
+  projectId?: string;
+  firestoreDatabaseId?: string;
+}
+
 // Initialize Firestore read bridge for persistent cross-container media_blobs streaming
 let firestoreDb: ReturnType<typeof getFirestore> | null = null;
+let firebaseAppletConfig: FirebaseAppletCfg = {};
 try {
   const cfgPath = path.join(__dirname, 'firebase-applet-config.json');
   if (fs.existsSync(cfgPath)) {
     const fbCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+    firebaseAppletConfig = fbCfg || {};
     if (fbCfg?.projectId && fbCfg?.firestoreDatabaseId) {
       const fbApp = getApps().length ? getApps()[0] : initializeApp(fbCfg);
       firestoreDb = getFirestore(fbApp, fbCfg.firestoreDatabaseId);
@@ -43,6 +54,153 @@ try {
   }
 } catch (err) {
   console.warn('Firestore media bridge initialization warning:', err);
+}
+
+interface VerifiedAdminIdentity {
+  uid: string;
+  email: string;
+}
+
+type AdminVerificationResult =
+  | { ok: true; status: 200; admin: VerifiedAdminIdentity }
+  | { ok: false; status: 401 | 403 | 500; error: string };
+
+const verifiedAdminCache = new Map<string, { admin: VerifiedAdminIdentity; expiresAt: number }>();
+
+function decodeJwtPayloadUnsafe(token: string): Record<string, any> | null {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const json = Buffer.from(padded, 'base64').toString('utf8');
+    const parsed = JSON.parse(json);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function extractBearerToken(req: express.Request): string | null {
+  const rawAuth = req.headers.authorization;
+  if (typeof rawAuth !== 'string') return null;
+  const match = rawAuth.match(/^Bearer\s+(.+)$/i);
+  return match && match[1] ? match[1].trim() : null;
+}
+
+async function verifyFirebaseAdminRequest(req: express.Request): Promise<AdminVerificationResult> {
+  const token = extractBearerToken(req);
+  if (!token) {
+    return { ok: false, status: 401, error: 'Authentication required: Missing Bearer ID token.' };
+  }
+
+  const jwtPayload = decodeJwtPayloadUnsafe(token);
+  if (!jwtPayload) {
+    return { ok: false, status: 401, error: 'Invalid authentication token format.' };
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (typeof jwtPayload.exp === 'number' && jwtPayload.exp <= nowSec) {
+    return { ok: false, status: 401, error: 'Authentication token expired. Please sign in again.' };
+  }
+
+  if (firebaseAppletConfig.projectId) {
+    const expectedIss = `https://securetoken.google.com/${firebaseAppletConfig.projectId}`;
+    if (jwtPayload.aud !== firebaseAppletConfig.projectId || jwtPayload.iss !== expectedIss) {
+      return { ok: false, status: 401, error: 'Authentication token does not belong to this Firebase project.' };
+    }
+  }
+
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const cached = verifiedAdminCache.get(tokenHash);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { ok: true, status: 200, admin: cached.admin };
+  }
+
+  if (!firebaseAppletConfig.apiKey || !firebaseAppletConfig.projectId || !firebaseAppletConfig.firestoreDatabaseId) {
+    return { ok: false, status: 500, error: 'Server Firebase authentication configuration is unavailable.' };
+  }
+
+  try {
+    const lookupRes = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseAppletConfig.apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: token })
+      }
+    );
+
+    if (!lookupRes.ok) {
+      return { ok: false, status: 401, error: 'Invalid or revoked Firebase authentication token.' };
+    }
+
+    const lookupData: any = await lookupRes.json();
+    const userRecord = Array.isArray(lookupData?.users) ? lookupData.users[0] : null;
+    if (!userRecord || !userRecord.localId || userRecord.disabled) {
+      return { ok: false, status: 401, error: 'Authenticated Firebase user account is unavailable or disabled.' };
+    }
+
+    const uid = String(userRecord.localId);
+    const email = String(userRecord.email || '').toLowerCase();
+    const emailVerified = Boolean(userRecord.emailVerified);
+
+    let isAdminUser = email === BOOTSTRAP_ADMIN_EMAIL && emailVerified;
+
+    if (!isAdminUser) {
+      // Verify trusted /admins/{uid} entry in Firestore using caller's verified ID token
+      const adminDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+        firebaseAppletConfig.projectId
+      )}/databases/${encodeURIComponent(
+        firebaseAppletConfig.firestoreDatabaseId
+      )}/documents/admins/${encodeURIComponent(uid)}`;
+
+      const adminDocRes = await fetch(adminDocUrl, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (adminDocRes.ok) {
+        isAdminUser = true;
+      }
+    }
+
+    if (!isAdminUser) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Forbidden: Administrator privileges are required for this action.'
+      };
+    }
+
+    const expMs = typeof jwtPayload.exp === 'number' ? jwtPayload.exp * 1000 : Date.now() + 60_000;
+    const cacheUntil = Math.min(expMs - 5_000, Date.now() + 60_000);
+    const adminIdentity: VerifiedAdminIdentity = { uid, email };
+    if (cacheUntil > Date.now()) {
+      if (verifiedAdminCache.size >= 200) {
+        const oldestKey = verifiedAdminCache.keys().next().value;
+        if (oldestKey) verifiedAdminCache.delete(oldestKey);
+      }
+      verifiedAdminCache.set(tokenHash, { admin: adminIdentity, expiresAt: cacheUntil });
+    }
+
+    return { ok: true, status: 200, admin: adminIdentity };
+  } catch (err) {
+    console.warn('Firebase admin verification warning:', err);
+    return { ok: false, status: 401, error: 'Failed to verify administrator authentication token.' };
+  }
+}
+
+async function requireAdminAuth(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+): Promise<void> {
+  const result = await verifyFirebaseAdminRequest(req);
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
+  (req as express.Request & { verifiedAdmin?: VerifiedAdminIdentity }).verifiedAdmin = result.admin;
+  next();
 }
 
 interface CloudBlobMeta {
@@ -356,7 +514,7 @@ async function startServer() {
     res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, DELETE, OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Content-Type, Range, X-File-Name, X-Admin-Role, X-Admin-Email, X-Upload-Offset, X-Total-Size'
+      'Authorization, Content-Type, Range, X-File-Name, X-Upload-Offset, X-Total-Size'
     );
     res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges, Content-Disposition');
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
@@ -370,7 +528,7 @@ async function startServer() {
   app.use('/api/images', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-File-Name');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-File-Name');
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     if (req.method === 'OPTIONS') {
       res.status(204).end();
@@ -380,10 +538,10 @@ async function startServer() {
   });
 
   /**
-   * 0. Resumable Upload Status Endpoint
+   * 0. Resumable Upload Status Endpoint (Admin Only)
    * Returns exact bytes already written on server disk so interrupted uploads resume from where they stopped.
    */
-  app.get('/api/videos/upload-status', (req, res) => {
+  app.get('/api/videos/upload-status', requireAdminAuth, (req, res) => {
     const rawName = (req.query.filename as string) || (req.headers['x-file-name'] as string) || '';
     if (!rawName) {
       res.status(400).json({ error: 'Missing filename parameter' });
@@ -434,15 +592,10 @@ async function startServer() {
   });
 
   /**
-   * 1. High-Speed Resumable Binary Stream / Chunk Upload Endpoint (Built-In Server Store — Admin Only)
+   * 1. High-Speed Resumable Binary Stream / Chunk Upload Endpoint (Built-In Server Store — Verified Admin Only)
    * Supports writing from byte 0 or resuming/appending from any exact byte offset (`offset`) after network disconnect.
    */
-  app.post('/api/videos/upload', (req, res) => {
-    const adminRole = req.headers['x-admin-role'];
-    if (adminRole !== 'admin') {
-      res.status(403).json({ error: 'Forbidden: Only administrators are allowed to upload videos.' });
-      return;
-    }
+  app.post('/api/videos/upload', requireAdminAuth, (req, res) => {
 
     const rawName = (req.query.filename as string) || (req.headers['x-file-name'] as string) || `movie_${Date.now()}.mp4`;
     const safeName = sanitizeFilename(rawName);
@@ -968,9 +1121,9 @@ async function startServer() {
   });
 
   /**
-   * 3. List all audio/video files stored in Built-In Server Store & Firestore cloud blobs
+   * 3. List all audio/video files stored in Built-In Server Store & Firestore cloud blobs (Verified Admin Only)
    */
-  app.get('/api/videos/list', async (_req, res) => {
+  app.get('/api/videos/list', requireAdminAuth, async (_req, res) => {
     try {
       const byName = new Map<string, any>();
 
@@ -1020,9 +1173,9 @@ async function startServer() {
   });
 
   /**
-   * 4. Delete ALL videos from the Built-In Server Store
+   * 4. Delete ALL videos from the Built-In Server Store (Verified Admin Only)
    */
-  app.delete('/api/videos/all', (_req, res) => {
+  app.delete('/api/videos/all', requireAdminAuth, (_req, res) => {
     try {
       if (fs.existsSync(UPLOAD_DIR)) {
         const entries = fs.readdirSync(UPLOAD_DIR);
@@ -1040,9 +1193,9 @@ async function startServer() {
   });
 
   /**
-   * 5. Delete a video from the Built-In Server Store
+   * 5. Delete a video from the Built-In Server Store (Verified Admin Only)
    */
-  app.delete('/api/videos/:filename', (req, res) => {
+  app.delete('/api/videos/:filename', requireAdminAuth, (req, res) => {
     try {
       const safeName = sanitizeFilename(req.params.filename);
       const filePath = path.join(UPLOAD_DIR, safeName);
@@ -1056,9 +1209,9 @@ async function startServer() {
   });
 
   /**
-   * 5b. Upload & Serve Device Images (Posters, Backdrops, Ad Banners)
+   * 5b. Upload & Serve Device Images (Posters, Backdrops, Ad Banners — Verified Admin Only)
    */
-  app.post('/api/images/upload', (req, res) => {
+  app.post('/api/images/upload', requireAdminAuth, (req, res) => {
     try {
       const rawHeaderName = (req.headers['x-file-name'] as string) || `image_${Date.now()}.jpg`;
       let cleanName = decodeURIComponent(rawHeaderName)
@@ -1168,43 +1321,62 @@ async function startServer() {
     fs.writeFileSync(serverCatalogFile, JSON.stringify(items, null, 2), 'utf8');
   };
 
-  app.get('/api/catalog', (_req, res) => {
+  app.get('/api/catalog', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ movies: readServerCatalog() });
+    const allItems = readServerCatalog();
+    const hasAuth = Boolean(extractBearerToken(req));
+    if (hasAuth) {
+      const check = await verifyFirebaseAdminRequest(req);
+      if (check.ok) {
+        res.json({ movies: allItems });
+        return;
+      }
+    }
+    res.json({ movies: allItems.filter((m) => m && !m.isDraft) });
   });
 
-  app.post('/api/catalog', express.json({ limit: '1mb' }), (req, res) => {
-    if (req.headers['x-admin-role'] !== 'admin') {
-      res.status(403).json({ error: 'Forbidden: Only administrators can update the server catalog.' });
-      return;
-    }
+  app.post('/api/catalog', express.json({ limit: '1mb' }), requireAdminAuth, (req, res) => {
+    const adminUser = (req as express.Request & { verifiedAdmin?: VerifiedAdminIdentity }).verifiedAdmin;
     const movie = req.body?.movie;
-    if (!movie || typeof movie.id !== 'string' || typeof movie.title !== 'string') {
-      res.status(400).json({ error: 'Invalid song payload' });
+    if (
+      !movie ||
+      typeof movie.id !== 'string' ||
+      !/^[a-zA-Z0-9_-]{1,128}$/.test(movie.id.trim()) ||
+      typeof movie.title !== 'string' ||
+      movie.title.trim().length < 1 ||
+      movie.title.trim().length > 120
+    ) {
+      res.status(400).json({ error: 'Invalid track or sermon payload' });
       return;
     }
     try {
+      const sanitizedMovie = {
+        ...movie,
+        id: movie.id.trim(),
+        title: movie.title.trim(),
+        uploadedBy: adminUser?.uid || String(movie.uploadedBy || '')
+      };
       const current = readServerCatalog();
-      const idx = current.findIndex((m) => m && m.id === movie.id);
+      const idx = current.findIndex((m) => m && m.id === sanitizedMovie.id);
       if (idx >= 0) {
-        current[idx] = { ...current[idx], ...movie };
+        current[idx] = { ...current[idx], ...sanitizedMovie };
       } else {
-        current.unshift(movie);
+        current.unshift(sanitizedMovie);
       }
       writeServerCatalog(current);
-      res.json({ success: true, movie });
+      res.json({ success: true, movie: sanitizedMovie });
     } catch (err) {
       res.status(500).json({ error: 'Failed to save song to server catalog' });
     }
   });
 
-  app.delete('/api/catalog/:id', (req, res) => {
-    if (req.headers['x-admin-role'] !== 'admin') {
-      res.status(403).json({ error: 'Forbidden: Only administrators can modify the server catalog.' });
-      return;
-    }
+  app.delete('/api/catalog/:id', requireAdminAuth, (req, res) => {
     try {
       const targetId = decodeURIComponent(req.params.id || '').trim();
+      if (!/^[a-zA-Z0-9_-]{1,128}$/.test(targetId)) {
+        res.status(400).json({ error: 'Invalid track ID' });
+        return;
+      }
       const current = readServerCatalog();
       const next = current.filter((m) => m && m.id !== targetId);
       writeServerCatalog(next);
@@ -1219,11 +1391,24 @@ async function startServer() {
    * Required by Google AdSense crawlers to verify domain ownership and authorize ad inventory.
    */
   const adsTxtFile = path.join(__dirname, 'uploads', 'ads.txt');
+  if (!fs.existsSync(adsTxtFile)) {
+    try {
+      fs.writeFileSync(
+        adsTxtFile,
+        `google.com, ${DEFAULT_ADSENSE_PUBLISHER_ID}, DIRECT, f08c47fec0942fa0\n`,
+        'utf8'
+      );
+    } catch (_) {}
+  }
 
-  app.post('/api/ads/publisher', express.json(), (req, res) => {
+  app.post('/api/ads/publisher', express.json(), requireAdminAuth, (req, res) => {
     try {
       const rawId = String(req.body?.adsenseClientId || '').trim();
-      const pubId = rawId ? rawId.replace(/^ca-/, '') : 'pub-0000000000000000';
+      const pubId = rawId ? rawId.replace(/^ca-/, '') : DEFAULT_ADSENSE_PUBLISHER_ID;
+      if (!/^pub-\d{10,20}$/.test(pubId)) {
+        res.status(400).json({ error: 'Invalid AdSense publisher ID format.' });
+        return;
+      }
       const content = `google.com, ${pubId}, DIRECT, f08c47fec0942fa0\n`;
       fs.writeFileSync(adsTxtFile, content, 'utf8');
       res.json({ success: true, adsTxt: content });
@@ -1238,7 +1423,7 @@ async function startServer() {
       res.send(fs.readFileSync(adsTxtFile, 'utf8'));
       return;
     }
-    res.send('google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0\n');
+    res.send(`google.com, ${DEFAULT_ADSENSE_PUBLISHER_ID}, DIRECT, f08c47fec0942fa0\n`);
   });
 
   app.get('/robots.txt', (req, res) => {

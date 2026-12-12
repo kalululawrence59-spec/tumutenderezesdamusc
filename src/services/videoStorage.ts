@@ -1658,10 +1658,27 @@ export async function checkServerUploadStatus(
   const cleanName = sanitizeUploadFileName(rawFileName);
   const defaultStreamUrl = `/api/videos/stream/${encodeURIComponent(cleanName)}`;
 
+  if (!auth.currentUser) {
+    return {
+      exists: false,
+      fileName: cleanName,
+      uploadedBytes: 0,
+      totalSize,
+      isComplete: false,
+      streamUrl: defaultStreamUrl
+    };
+  }
+
   try {
+    const idToken = await auth.currentUser.getIdToken();
     const res = await fetch(
       `/api/videos/upload-status?filename=${encodeURIComponent(cleanName)}&totalSize=${totalSize}`,
-      { cache: 'no-store' }
+      {
+        cache: 'no-store',
+        headers: {
+          Authorization: `Bearer ${idToken}`
+        }
+      }
     );
     if (res.ok) {
       const data = await res.json();
@@ -2610,9 +2627,14 @@ export async function uploadToBuiltInServer(
             if (typeof navigator !== 'undefined' && !navigator.onLine) return;
 
             try {
+              if (!auth.currentUser) return;
+              const idToken = await auth.currentUser.getIdToken();
               const res = await fetch(
                 `/api/videos/upload-status?filename=${encodeURIComponent(cleanName)}&totalSize=${totalBytes}`,
-                { cache: 'no-store' }
+                {
+                  cache: 'no-store',
+                  headers: { Authorization: `Bearer ${idToken}` }
+                }
               );
               if (res.ok) {
                 const data = await res.json();
@@ -2684,21 +2706,26 @@ export async function uploadToBuiltInServer(
           savedToPersistentCloud = true;
 
           // Non-blocking warm-up to Express server disk when Express backend is present (for fast HTTP 206 caching)
-          if (hasExpressBackend && totalBytes <= 25 * 1024 * 1024) {
-            fetch(
-              `/api/videos/upload?filename=${encodeURIComponent(cleanName)}&offset=0&totalSize=${totalBytes}`,
-              {
-                method: 'POST',
-                headers: {
-                  'Content-Type': file.type || 'audio/mpeg',
-                  'X-File-Name': cleanName,
-                  'X-Admin-Role': 'admin',
-                  'X-Upload-Offset': '0',
-                  'X-Total-Size': String(totalBytes)
-                },
-                body: file
-              }
-            ).catch(() => {});
+          if (hasExpressBackend && totalBytes <= 25 * 1024 * 1024 && auth.currentUser) {
+            auth.currentUser
+              .getIdToken()
+              .then((token) =>
+                fetch(
+                  `/api/videos/upload?filename=${encodeURIComponent(cleanName)}&offset=0&totalSize=${totalBytes}`,
+                  {
+                    method: 'POST',
+                    headers: {
+                      Authorization: `Bearer ${token}`,
+                      'Content-Type': file.type || 'audio/mpeg',
+                      'X-File-Name': cleanName,
+                      'X-Upload-Offset': '0',
+                      'X-Total-Size': String(totalBytes)
+                    },
+                    body: file
+                  }
+                )
+              )
+              .catch(() => {});
           }
         } catch (cloudErr: any) {
           if (isCancelled) {
@@ -2709,6 +2736,11 @@ export async function uploadToBuiltInServer(
       }
 
       if (!savedToPersistentCloud) {
+        if (!auth.currentUser) {
+          throw new Error(
+            'Unauthorized: Only administrators signed in with their verified Google account can upload media.'
+          );
+        }
         if (!hasExpressBackend) {
           throw new Error(
             'Persistent cloud upload requires an active admin session (or an Express media backend). Please sign in as Admin and retry.'
@@ -2748,6 +2780,7 @@ export async function uploadToBuiltInServer(
         const chunkEnd = Math.min(totalBytes, offset + CHUNK_SIZE);
         const chunkBlob = file.slice(offset, chunkEnd);
         const chunkStartOffset = offset;
+        const freshToken = await auth.currentUser.getIdToken();
 
         try {
           const serverConfirmedBytes = await new Promise<number>((resolve, reject) => {
@@ -2759,9 +2792,9 @@ export async function uploadToBuiltInServer(
 
             const url = `/api/videos/upload?filename=${encodeURIComponent(cleanName)}&offset=${chunkStartOffset}&totalSize=${totalBytes}`;
             xhr.open('POST', url, true);
+            xhr.setRequestHeader('Authorization', `Bearer ${freshToken}`);
             xhr.setRequestHeader('Content-Type', file.type || 'video/mp4');
             xhr.setRequestHeader('X-File-Name', cleanName);
-            xhr.setRequestHeader('X-Admin-Role', 'admin');
             xhr.setRequestHeader('X-Upload-Offset', String(chunkStartOffset));
             xhr.setRequestHeader('X-Total-Size', String(totalBytes));
 
@@ -2905,8 +2938,12 @@ export async function listBuiltInServerFiles(): Promise<Array<{
   timeCreated?: string;
   provider?: string;
 }>> {
+  if (!auth.currentUser) return [];
   try {
-    const res = await fetch('/api/videos/list');
+    const idToken = await auth.currentUser.getIdToken();
+    const res = await fetch('/api/videos/list', {
+      headers: { Authorization: `Bearer ${idToken}` }
+    });
     if (!res.ok) return [];
     const data = await res.json();
     return (data.files || []).map((f: any) => ({
@@ -2937,10 +2974,16 @@ export async function clearAllStoredVideos(): Promise<void> {
     // ignore
   }
 
-  try {
-    await fetch('/api/videos/all', { method: 'DELETE' });
-  } catch (_) {
-    // ignore
+  if (auth.currentUser) {
+    try {
+      const idToken = await auth.currentUser.getIdToken();
+      await fetch('/api/videos/all', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${idToken}` }
+      });
+    } catch (_) {
+      // ignore
+    }
   }
 }
 
@@ -3069,10 +3112,13 @@ export async function uploadDeviceImage(
   file: File,
   onProgress?: (percent: number) => void
 ): Promise<{ imageUrl: string; dataUrl: string; storagePath?: string; fileName: string }> {
+  if (!auth.currentUser) {
+    throw new Error('Unauthorized: Only administrators signed in with their verified Google account can upload artwork.');
+  }
   if (onProgress) onProgress(5);
 
   // 1. Upload directly to Firebase Storage if user is authenticated and bucket is available
-  if (auth.currentUser && !isFirebaseStorageKnownUnavailable()) {
+  if (!isFirebaseStorageKnownUnavailable()) {
     try {
       const fbRes = await uploadCoverImageToFirebaseStorage(file, onProgress);
       return {
@@ -3100,7 +3146,7 @@ export async function uploadDeviceImage(
 
   // Upload compressed cover image into Firestore `media_blobs` only when write quota is available
   let cloudImageBlobId: string | null = null;
-  if (auth.currentUser && !isFirestoreWriteQuotaExhausted()) {
+  if (!isFirestoreWriteQuotaExhausted()) {
     try {
       const compressedBlob = compressedFallback ? dataUrlToBlob(compressedFallback) : null;
       const uploadPayloadBlob: Blob =
@@ -3120,9 +3166,12 @@ export async function uploadDeviceImage(
     }
   }
 
-  return new Promise((resolve) => {
+  const idToken = await auth.currentUser.getIdToken();
+
+  return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/images/upload', true);
+    xhr.setRequestHeader('Authorization', `Bearer ${idToken}`);
     xhr.setRequestHeader('Content-Type', file.type || 'image/jpeg');
     xhr.setRequestHeader('X-File-Name', encodeURIComponent(cleanName));
 
@@ -3134,6 +3183,10 @@ export async function uploadDeviceImage(
     };
 
     xhr.onload = () => {
+      if (xhr.status === 401 || xhr.status === 403) {
+        reject(new Error('Forbidden: Only verified administrators can upload artwork.'));
+        return;
+      }
       if (onProgress) onProgress(100);
       try {
         const parsed = JSON.parse(xhr.responseText);

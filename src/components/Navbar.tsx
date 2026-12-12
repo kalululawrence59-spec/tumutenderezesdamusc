@@ -20,7 +20,8 @@ import {
   Disc,
   Video,
   Settings,
-  BarChart3
+  BarChart3,
+  BookOpen
 } from 'lucide-react';
 import { useAuth, BOOTSTRAP_ADMIN_EMAIL } from '../context/AuthContext';
 import { useMovies } from '../context/MovieContext';
@@ -44,7 +45,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   externalSignInOpen = false,
   onCloseExternalSignIn
 }) => {
-  const { userProfile, isAdmin, signInWithGoogle, simulateSignIn, signOut } = useAuth();
+  const { userProfile, currentUser, isAdmin, signInWithGoogle, simulateSignIn, signOut } = useAuth();
+  const canAccessAdmin = isAdmin && Boolean(currentUser);
   const {
     movies,
     watchlist,
@@ -115,6 +117,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         (m.genre && m.genre.toLowerCase().includes(q)) ||
         (m.category && m.category.toLowerCase().includes(q)) ||
         (m.hymnNumber && m.hymnNumber.toLowerCase().includes(q)) ||
+        (m.description && m.description.toLowerCase().includes(q)) ||
         m.director.toLowerCase().includes(q) ||
         m.cast.toLowerCase().includes(q)
       );
@@ -178,13 +181,16 @@ export const Navbar: React.FC<NavbarProps> = ({
       setSignInError('Please enter a valid email address.');
       return;
     }
-    const isOwnerAdmin = trimmed === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
-    await simulateSignIn(isOwnerAdmin ? 'admin' : 'viewer', trimmed);
-    setEmailInput('');
-    closeSignIn();
-    if (isOwnerAdmin) {
-      onSelectAdminTab?.('content');
-      navigateTab('admin');
+    if (trimmed === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()) {
+      setSignInError('Administrator access requires verified Google Sign-In. Please click "Continue with Google Account" above.');
+      return;
+    }
+    try {
+      await simulateSignIn('viewer', trimmed);
+      setEmailInput('');
+      closeSignIn();
+    } catch (err: any) {
+      setSignInError(err?.message || 'Unable to sign in with email.');
     }
   };
 
@@ -229,7 +235,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <Search className="w-4 h-4 text-slate-400 shrink-0" />
               <input
                 type="text"
-                placeholder="Search songs, choirs, artists, hymns, or videos..."
+                placeholder="Search songs, sermons, speakers, choirs, or videos..."
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 onFocus={() => setSearchFocused(true)}
@@ -379,6 +385,18 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => {
+                  setSelectedGenre('All');
+                  navigateTab('sermons');
+                }}
+                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                  currentTab === 'sermons' ? 'bg-blue-700 text-white' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Sermons
+              </button>
+              <button
+                type="button"
                 onClick={() => navigateTab('watchlist')}
                 className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                   currentTab === 'watchlist' ? 'bg-blue-700 text-white' : 'text-slate-300 hover:text-white'
@@ -511,7 +529,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <span>Install / Share App</span>
                       </button>
 
-                      {isAdmin && (
+                      {canAccessAdmin && (
                         <>
                           <div className="my-1 border-t border-white/10" />
                           <button
@@ -614,7 +632,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <input
                 ref={mobileSearchInputRef}
                 type="text"
-                placeholder="Search songs, choirs, or hymns..."
+                placeholder="Search songs, sermons, speakers, or choirs..."
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 aria-label="Search songs on mobile"
@@ -712,6 +730,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => navigateTab('sermons')}
+              className="px-3 py-2.5 text-left rounded-xl bg-[#0F1830] hover:bg-[#162344] border border-white/10 text-xs font-bold text-white flex items-center gap-2 min-h-[44px]"
+            >
+              <BookOpen className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>Sermons</span>
+            </button>
+            <button
+              type="button"
               onClick={() => navigateTab('foryou')}
               className="px-3 py-2.5 text-left rounded-xl bg-[#0F1830] hover:bg-[#162344] border border-white/10 text-xs font-bold text-white flex items-center gap-2 min-h-[44px]"
             >
@@ -762,7 +788,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
 
-          {isAdmin && (
+          {canAccessAdmin && (
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/10">
               <button
                 type="button"
@@ -792,7 +818,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="pt-2 border-t border-white/10 space-y-2">
             <p className="text-xs font-bold text-slate-400">Sacred Categories</p>
             <div className="flex flex-wrap gap-2">
-              {(['Choirs & Choral', 'Acapella & Quartets', 'Hymns & Vespers', 'Youth & Praise'] as GenreType[]).map((g) => (
+              {(['Choirs & Choral', 'Acapella & Quartets', 'Hymns & Vespers', 'Youth & Praise', 'Sermons'] as GenreType[]).map((g) => (
                 <button
                   key={g}
                   type="button"

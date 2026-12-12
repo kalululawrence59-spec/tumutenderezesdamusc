@@ -1,11 +1,12 @@
 import React from 'react';
-import { Home, Music, Video, Heart, Settings } from 'lucide-react';
+import { Home, Music, Video, BookOpen, Heart, Settings } from 'lucide-react';
 import { useMovies } from '../context/MovieContext';
 
 export type MainAppTab =
   | 'home'
   | 'music'
   | 'videos'
+  | 'sermons'
   | 'watchlist'
   | 'settings'
   | 'foryou'
@@ -30,6 +31,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ currentTab, onSelectTab })
     { id: 'home', label: 'Home', icon: Home },
     { id: 'music', label: 'Music', icon: Music },
     { id: 'videos', label: 'Videos', icon: Video },
+    { id: 'sermons', label: 'Sermons', icon: BookOpen },
     { id: 'watchlist', label: 'Favorites', icon: Heart, badge: watchlist.length },
     { id: 'settings', label: 'Settings', icon: Settings }
   ];
@@ -39,7 +41,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ currentTab, onSelectTab })
       aria-label="Mobile bottom navigation"
       className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-[#070B14]/95 backdrop-blur-xl border-t border-white/10 shadow-[0_-8px_28px_rgba(0,0,0,0.65)] pb-safe"
     >
-      <div className="grid grid-cols-5 items-center h-14 max-w-lg mx-auto px-1">
+      <div className="grid grid-cols-6 items-center h-14 max-w-lg mx-auto px-0.5">
         {items.map((item) => {
           const Icon = item.icon;
           const isActive =

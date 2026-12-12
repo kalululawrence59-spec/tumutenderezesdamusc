@@ -16,7 +16,8 @@ import {
   FileText,
   ChevronRight,
   Music,
-  Check
+  Check,
+  BookOpen
 } from 'lucide-react';
 import { useAuth, BOOTSTRAP_ADMIN_EMAIL } from '../context/AuthContext';
 import { useMovies } from '../context/MovieContext';
@@ -38,7 +39,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onOpenWebsiteModal,
   onOpenLegal
 }) => {
-  const { userProfile, isAdmin, signInWithGoogle, simulateSignIn, signOut } = useAuth();
+  const { userProfile, currentUser, isAdmin, signInWithGoogle, simulateSignIn, signOut } = useAuth();
+  const canAccessAdmin = isAdmin && Boolean(currentUser);
   const { watchlist, watchHistory, movies } = useMovies();
 
   const [emailInput, setEmailInput] = useState('');
@@ -82,9 +84,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       setAuthError('Please enter a valid email address.');
       return;
     }
-    const isOwnerAdmin = trimmed === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
-    await simulateSignIn(isOwnerAdmin ? 'admin' : 'viewer', trimmed);
-    setEmailInput('');
+    if (trimmed === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()) {
+      setAuthError('Administrator access requires verified Google Sign-In. Please click "Continue with Google" above.');
+      return;
+    }
+    try {
+      await simulateSignIn('viewer', trimmed);
+      setEmailInput('');
+    } catch (err: any) {
+      setAuthError(err?.message || 'Unable to sign in with email.');
+    }
   };
 
   return (
@@ -195,7 +204,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       </section>
 
       {/* Admin Studio Shortcuts (Strictly Admin Only) */}
-      {isAdmin && (
+      {canAccessAdmin && (
         <section className="bg-gradient-to-br from-[#0F1E42] via-[#13295A] to-[#0B1221] border border-blue-500/30 text-white rounded-2xl shadow-lg p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -306,6 +315,21 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <div>
               <p className="text-sm font-semibold text-white">Community Song Picks</p>
               <p className="text-xs text-slate-400">Listener reviews &amp; choir recommendations</p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-slate-500" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab('sermons')}
+          className="w-full px-5 py-3.5 flex items-center justify-between hover:bg-white/[0.04] transition-colors text-left min-h-[54px]"
+        >
+          <div className="flex items-center gap-3">
+            <BookOpen className="w-4 h-4 text-amber-400" />
+            <div>
+              <p className="text-sm font-semibold text-white">Sermons &amp; Pastoral Messages</p>
+              <p className="text-xs text-slate-400">Audio &amp; video Sabbath sermons and Bible studies</p>
             </div>
           </div>
           <ChevronRight className="w-4 h-4 text-slate-500" />

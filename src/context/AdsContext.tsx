@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import {
   db,
+  auth,
   isFirestoreWriteQuotaExhausted,
   markFirestoreWriteQuotaExhausted,
   executeFirestoreWrite
@@ -101,13 +102,6 @@ export const AdsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? adsConfig.adsenseClientId.trim()
       : `ca-${adsConfig.adsenseClientId.trim()}`;
 
-    // Sync server /ads.txt endpoint
-    fetch('/api/ads/publisher', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ adsenseClientId: cleanClientId })
-    }).catch(() => {});
-
     // 1. Inject <meta name="google-adsense-account" content="ca-pub-...">
     let meta = document.querySelector('meta[name="google-adsense-account"]') as HTMLMetaElement | null;
     if (!meta) {
@@ -187,6 +181,25 @@ export const AdsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
     } catch (_) {}
+
+    if (updated.adsenseClientId && updated.adsenseClientId.trim() && auth.currentUser) {
+      const cleanClientId = updated.adsenseClientId.trim().startsWith('ca-')
+        ? updated.adsenseClientId.trim()
+        : `ca-${updated.adsenseClientId.trim()}`;
+      auth.currentUser
+        .getIdToken()
+        .then((token) =>
+          fetch('/api/ads/publisher', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({ adsenseClientId: cleanClientId })
+          })
+        )
+        .catch(() => {});
+    }
 
     if (isFirestoreWriteQuotaExhausted()) return;
 

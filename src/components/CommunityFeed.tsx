@@ -68,7 +68,7 @@ export const CommunityFeed: React.FC = () => {
 
       {/* Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-        {(['All', 'Choirs & Choral', 'Acapella & Quartets', 'Hymns & Vespers', 'Youth & Praise'] as (GenreType | 'All')[]).map((genre) => (
+        {(['All', 'Choirs & Choral', 'Acapella & Quartets', 'Hymns & Vespers', 'Youth & Praise', 'Sermons'] as (GenreType | 'All')[]).map((genre) => (
           <button
             key={genre}
             type="button"
